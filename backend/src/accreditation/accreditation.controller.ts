@@ -10,6 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { CreateAccreditationDto } from './dto/create-accreditation.dto';
 import { AccreditationsService } from './accreditations.service';
 import { AccreditationEvidenceService } from './accreditation-evidence.service';
@@ -30,8 +31,13 @@ export class AccreditationController {
     private readonly evidenceService: AccreditationEvidenceService,
   ) {}
 
+  // Reuses the same app-wide default throttler bucket POST /submissions already uses
+  // (app.module.ts's single ThrottlerModule.forRootAsync bucket, configured via
+  // SUBMIT_RATE_LIMIT_PER_MIN, tracked per-IP) -- no new env var, no new ThrottlerModule
+  // registration (Task 2.4, mirrors SubmissionsController.create's precedent).
   @Post('submissions/:id/accreditations')
   @HttpCode(201)
+  @UseGuards(ThrottlerGuard)
   async create(@Param('id') id: string, @Body() dto: CreateAccreditationDto) {
     const result = await this.accreditationsService.create({ ...dto, submissionId: id });
     if (!result.ok) {
