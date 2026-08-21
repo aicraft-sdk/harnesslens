@@ -447,6 +447,11 @@ function isMainModule(): boolean {
 if (isMainModule()) {
   void (async (): Promise<void> => {
     const result = await main(process.argv.slice(2));
-    process.exit(result.exitCode);
+    // Set process.exitCode instead of calling process.exit() directly: process.exit() can
+    // truncate pending async stdout writes (defaultIO.stdout uses process.stdout.write, which is
+    // asynchronous when stdout is a pipe -- e.g. child_process.spawnSync, CI log capture, `| tee`).
+    // Setting exitCode and letting Node exit naturally once the event loop drains guarantees
+    // buffered stdio flushes first. See: https://nodejs.org/api/process.html#process_process_exit_code
+    process.exitCode = result.exitCode;
   })();
 }
