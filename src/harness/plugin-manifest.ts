@@ -37,12 +37,7 @@ export function findClaudeCodePluginAnchors(ctx: ScanContext): PluginManifestAnc
   return anchors.sort((a, b) => a.root.localeCompare(b.root));
 }
 
-// `registry.ts`'s `ToolId` union does not include `'claude-code-plugin'` yet — that addition is
-// Task 2.1 (Phase 2), explicitly out of Phase 1's scope (Phase 1 does not modify registry.ts).
-// This module is written as a pure function of `ScanContext` per Phase 1's exit criteria, so the
-// literal is asserted through `unknown` here rather than widening `ToolId` early; Task 2.1 makes
-// this assertion accurate, not just silence an error.
-const CLAUDE_CODE_PLUGIN_TOOL_ID = 'claude-code-plugin' as unknown as ToolId;
+const CLAUDE_CODE_PLUGIN_TOOL_ID: ToolId = 'claude-code-plugin';
 
 function joinAnchor(root: string, rest: string): string {
   return root === '' ? rest : `${root}/${rest}`;
