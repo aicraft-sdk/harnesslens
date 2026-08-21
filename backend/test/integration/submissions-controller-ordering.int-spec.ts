@@ -9,6 +9,7 @@ import { Submission } from '../../src/submissions/entities/submission.entity';
 import { RejectedSubmission } from '../../src/submissions/entities/rejected-submission.entity';
 import { InitSchema1786633235167 } from '../../src/migrations/1786633235167-InitSchema';
 import { AddChecksToSubmissions1787126020558 } from '../../src/migrations/1787126020558-AddChecksToSubmissions';
+import { AddAccreditorTables1787314113745 } from '../../src/migrations/1787314113745-AddAccreditorTables';
 import { ReposService } from '../../src/repos/repos.service';
 import { SubmissionsService } from '../../src/submissions/submissions.service';
 import { SubmissionsController } from '../../src/submissions/submissions.controller';
@@ -42,7 +43,7 @@ describe('SubmissionsController.create -- validation runs before repo auto-provi
       type: 'postgres',
       url: container.getConnectionUri(),
       entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
-      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558],
+      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745],
     });
     await ds.initialize();
     await ds.runMigrations();
