@@ -9,6 +9,7 @@ import { RejectedSubmission } from '../../src/submissions/entities/rejected-subm
 import { InitSchema1786633235167 } from '../../src/migrations/1786633235167-InitSchema';
 import { AddChecksToSubmissions1787126020558 } from '../../src/migrations/1787126020558-AddChecksToSubmissions';
 import { AddAccreditorTables1787314113745 } from '../../src/migrations/1787314113745-AddAccreditorTables';
+import { AddAccreditations1787316949833 } from '../../src/migrations/1787316949833-AddAccreditations';
 
 // Entities/migrations are passed as imported classes, not glob strings — TypeORM's glob-based
 // loader dynamically `require()`s matched files, which cannot parse .ts source when running
@@ -123,6 +124,66 @@ describe('database schema', () => {
 
     const tables = await ds.query(
       `select table_name from information_schema.tables where table_schema = 'public' and table_name in ('accreditors', 'accreditor_signing_keys')`,
+    );
+    expect(tables).toEqual([]);
+    await ds.destroy();
+    await container.stop();
+  }, 60_000);
+
+  it('creates the accreditations table after running all migrations', async () => {
+    const container = await new PostgreSqlContainer('postgres:16-alpine').start();
+    const ds = new DataSource({
+      type: 'postgres',
+      url: container.getConnectionUri(),
+      entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
+      migrations: [
+        InitSchema1786633235167,
+        AddChecksToSubmissions1787126020558,
+        AddAccreditorTables1787314113745,
+        AddAccreditations1787316949833,
+      ],
+    });
+    await ds.initialize();
+    await ds.runMigrations();
+    const tables = await ds.query(
+      `select table_name from information_schema.tables where table_schema = 'public'`,
+    );
+    const names = tables.map((t: { table_name: string }) => t.table_name).sort();
+    expect(names).toEqual([
+      'accounts',
+      'accreditations',
+      'accreditor_signing_keys',
+      'accreditors',
+      'migrations',
+      'rejected_submissions',
+      'repos',
+      'signing_keys',
+      'submissions',
+    ]);
+    await ds.destroy();
+    await container.stop();
+  }, 60_000);
+
+  it('AddAccreditations migration rolls back cleanly (down() must not reference a function absent from this schema)', async () => {
+    const container = await new PostgreSqlContainer('postgres:16-alpine').start();
+    const ds = new DataSource({
+      type: 'postgres',
+      url: container.getConnectionUri(),
+      entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
+      migrations: [
+        InitSchema1786633235167,
+        AddChecksToSubmissions1787126020558,
+        AddAccreditorTables1787314113745,
+        AddAccreditations1787316949833,
+      ],
+    });
+    await ds.initialize();
+    await ds.runMigrations();
+
+    await ds.undoLastMigration();
+
+    const tables = await ds.query(
+      `select table_name from information_schema.tables where table_schema = 'public' and table_name = 'accreditations'`,
     );
     expect(tables).toEqual([]);
     await ds.destroy();

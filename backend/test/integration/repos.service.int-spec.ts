@@ -10,6 +10,7 @@ import { RejectedSubmission } from '../../src/submissions/entities/rejected-subm
 import { InitSchema1786633235167 } from '../../src/migrations/1786633235167-InitSchema';
 import { AddChecksToSubmissions1787126020558 } from '../../src/migrations/1787126020558-AddChecksToSubmissions';
 import { AddAccreditorTables1787314113745 } from '../../src/migrations/1787314113745-AddAccreditorTables';
+import { AddAccreditations1787316949833 } from '../../src/migrations/1787316949833-AddAccreditations';
 import { ReposService } from '../../src/repos/repos.service';
 
 describe('ReposService.findOrCreateForSubmission', () => {
@@ -24,7 +25,7 @@ describe('ReposService.findOrCreateForSubmission', () => {
       type: 'postgres',
       url: container.getConnectionUri(),
       entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
-      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745],
+      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745, AddAccreditations1787316949833],
     });
     await ds.initialize();
     await ds.runMigrations();
@@ -74,7 +75,7 @@ describe('ReposService.setVisibility (mandatory-WHERE accountId scoping)', () =>
       type: 'postgres',
       url: container.getConnectionUri(),
       entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
-      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745],
+      migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745, AddAccreditations1787316949833],
     });
     await ds.initialize();
     await ds.runMigrations();
