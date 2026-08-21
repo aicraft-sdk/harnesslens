@@ -82,3 +82,60 @@ describe('collectClaudeCodePluginArtifacts', () => {
     expect(skills.map((s) => s.path)).toEqual(['plugins/foo+bar/skills/example-skill/SKILL.md']);
   });
 });
+
+describe('multiple sibling anchors (marketplace hosting several plugins)', () => {
+  it('discovers both sibling plugin.json anchors independently', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-multi'));
+    const anchors = findClaudeCodePluginAnchors(ctx);
+    expect(anchors).toEqual([
+      { manifestPath: 'plugins/alpha/.claude-plugin/plugin.json', root: 'plugins/alpha' },
+      { manifestPath: 'plugins/beta/.claude-plugin/plugin.json', root: 'plugins/beta' },
+    ]);
+  });
+
+  it('attributes each skill artifact to its own anchor with no cross-contamination', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-multi'));
+    const skills = collectClaudeCodePluginArtifacts(ctx, 'skills');
+    expect(skills).toEqual([
+      { path: 'plugins/alpha/skills/alpha-skill/SKILL.md', toolId: 'claude-code-plugin', kind: 'skills' },
+      { path: 'plugins/beta/skills/beta-skill/SKILL.md', toolId: 'claude-code-plugin', kind: 'skills' },
+    ]);
+  });
+});
+
+describe('prefix-collision anchor names (plugins/foo vs plugins/foo-bar)', () => {
+  it('does not let a naive string-prefix check leak foo-bar files into foo (or vice versa)', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-prefix-collision'));
+
+    const anchors = findClaudeCodePluginAnchors(ctx);
+    // anchors are sorted by `root` (localeCompare), which orders 'plugins/foo' before
+    // 'plugins/foo-bar'; note this differs from the artifact-path sort order below.
+    expect(anchors).toEqual([
+      { manifestPath: 'plugins/foo/.claude-plugin/plugin.json', root: 'plugins/foo' },
+      { manifestPath: 'plugins/foo-bar/.claude-plugin/plugin.json', root: 'plugins/foo-bar' },
+    ]);
+
+    const skills = collectClaudeCodePluginArtifacts(ctx, 'skills');
+    expect(skills).toEqual([
+      {
+        path: 'plugins/foo-bar/skills/foo-bar-skill/SKILL.md',
+        toolId: 'claude-code-plugin',
+        kind: 'skills',
+      },
+      { path: 'plugins/foo/skills/foo-skill/SKILL.md', toolId: 'claude-code-plugin', kind: 'skills' },
+    ]);
+
+    const fooSkills = skills.filter((s) => s.path.startsWith('plugins/foo/'));
+    const fooBarSkills = skills.filter((s) => s.path.startsWith('plugins/foo-bar/'));
+    expect(fooSkills).toEqual([
+      { path: 'plugins/foo/skills/foo-skill/SKILL.md', toolId: 'claude-code-plugin', kind: 'skills' },
+    ]);
+    expect(fooBarSkills).toEqual([
+      {
+        path: 'plugins/foo-bar/skills/foo-bar-skill/SKILL.md',
+        toolId: 'claude-code-plugin',
+        kind: 'skills',
+      },
+    ]);
+  });
+});
