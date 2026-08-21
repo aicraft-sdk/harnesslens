@@ -14,6 +14,8 @@
  */
 
 import { createPublicKey, sign, verify } from 'node:crypto';
+import * as fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { generateAndSaveAccreditorKey, loadAccreditorKey } from './keys.js';
 import { buildAccreditationCanonicalPayload, type CanonicalAccreditationFields } from './canonical-accreditation-payload.js';
 import { evaluateProfile, type ProfileEvidence } from './evaluate.js';
@@ -427,4 +429,24 @@ export async function main(argv: string[], io: CliIO = defaultIO, deps: CliDeps 
     return runEvaluateCommand(args, io, deps.fetchImpl ?? fetch);
   }
   return runVerifyAccreditationCommand(args, io, deps.fetchImpl ?? fetch);
+}
+
+function isMainModule(): boolean {
+  try {
+    if (typeof process.argv[1] !== 'string') return false;
+    const here = fileURLToPath(import.meta.url);
+    // process.argv[1] may be a symlink (e.g. a global/local npm bin install) -- path.resolve()
+    // does not dereference symlinks, so it must be realpath'd before comparing against the
+    // ESM-resolved (already-real) `here` path. Mirrors the root `src/cli.ts`'s guard exactly.
+    return fs.realpathSync(process.argv[1]) === here;
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
+  void (async (): Promise<void> => {
+    const result = await main(process.argv.slice(2));
+    process.exit(result.exitCode);
+  })();
 }

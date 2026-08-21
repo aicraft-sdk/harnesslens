@@ -39,7 +39,11 @@ function walkTs(dir: string): string[] {
 
 describe('no certification-claim language leaks into harnesslens\'s guarded surfaces via accreditor/', () => {
   it('root src/** (walked from accreditor/) is clean', () => {
-    for (const file of walkTs(path.join(REPO_ROOT, 'src'))) {
+    const files = walkTs(path.join(REPO_ROOT, 'src'));
+    // Guards against a vacuous pass if this directory were ever emptied/renamed out from under
+    // this spec -- an empty walk would make every assertion below trivially true.
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
       const text = fs.readFileSync(file, 'utf8');
       expect(FORBIDDEN.test(text), `${file} contains forbidden certification language`).toBe(false);
     }
@@ -48,7 +52,9 @@ describe('no certification-claim language leaks into harnesslens\'s guarded surf
   it('backend/src/submissions/** and backend/src/query/** (walked from accreditor/) are clean', () => {
     for (const sub of ['submissions', 'query']) {
       const dir = path.join(REPO_ROOT, 'backend', 'src', sub);
-      for (const file of walkTs(dir)) {
+      const files = walkTs(dir);
+      expect(files.length).toBeGreaterThan(0);
+      for (const file of files) {
         const text = fs.readFileSync(file, 'utf8');
         expect(FORBIDDEN.test(text), `${file} contains forbidden certification language`).toBe(false);
       }
