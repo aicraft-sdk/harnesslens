@@ -54,6 +54,36 @@
       "name": "Negative path: GET /submissions/:id/evidence for a private repo's submission returns 404 to a non-owning/unauthenticated caller, 200 to the owner",
       "phase": "Evidence package",
       "script": null
+    },
+    {
+      "name": "accreditation-golden-path: a submission with checks[] covering all NIST functions and no at-risk OWASP ids, evaluated and submitted by a registered accreditor, yields GET /accreditations/:id verdict: 'pass' and accreditor verify-accreditation reports signature VALID",
+      "phase": "Accreditation",
+      "script": null
+    },
+    {
+      "name": "accreditation-accreditor-mismatch-rejected: a signature built with accreditor A's key but a request body claiming accreditorId B is rejected with 400, no accreditations row persisted",
+      "phase": "Accreditation",
+      "script": null
+    },
+    {
+      "name": "accreditation-revoked-key-rejected: an accreditation signed with an accreditor key revoked before submission is rejected with 400",
+      "phase": "Accreditation",
+      "script": null
+    },
+    {
+      "name": "accreditation-private-repo-visibility-parity: a private repo's accreditation returns 404 to an unauthenticated/non-owning caller and 200 to the owning account",
+      "phase": "Accreditation",
+      "script": null
+    },
+    {
+      "name": "accreditor-signing-key-registration-requires-auth: POST /accreditors/:id/signing-keys with no Authorization header returns 401 (no key persisted); authenticated as accreditor A but targeting accreditorId B returns 403 (no key persisted)",
+      "phase": "Accreditation",
+      "script": null
+    },
+    {
+      "name": "accreditation-submission-rate-limited: after SUBMIT_RATE_LIMIT_PER_MIN requests to POST /submissions/:id/accreditations from one IP within 60s, the next request returns 429 and no additional accreditations row is persisted",
+      "phase": "Accreditation",
+      "script": null
     }
   ],
   "stressScenarios": [
