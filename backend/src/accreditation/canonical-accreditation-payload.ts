@@ -103,6 +103,21 @@ function serializeCanonicalJsonValue(value: unknown): string | undefined {
 }
 
 export function buildAccreditationCanonicalPayload(f: CanonicalAccreditationFields): string {
+  // Fail loud instead of silently coalescing `undefined` to `'null'` (see 2026-08-21 remediation
+  // cycle 3): `serializeCanonicalJsonValue(undefined)` returns `undefined` as its "omit this key"
+  // signal for nested object properties (see the `if (serialized === undefined) continue;` branch
+  // above). At the top level there is no key to omit -- `breakdown` is always emitted -- so an
+  // `undefined` result here means the caller passed `breakdown: undefined`, which is a distinct
+  // logical state from `breakdown: null` and must never canonicalize identically to it. Mirrors
+  // this file's own Date-instance guard: fail loud with a clear error rather than a silent
+  // fallback.
+  const serializedBreakdown = serializeCanonicalJsonValue(f.breakdown);
+  if (serializedBreakdown === undefined) {
+    throw new Error(
+      'buildAccreditationCanonicalPayload: breakdown must not be undefined -- ' +
+        'pass null explicitly if there is no breakdown data (undefined and null must not canonicalize identically).',
+    );
+  }
   return (
     '{"submissionId":' +
     JSON.stringify(f.submissionId) +
@@ -113,7 +128,7 @@ export function buildAccreditationCanonicalPayload(f: CanonicalAccreditationFiel
     ',"verdict":' +
     JSON.stringify(f.verdict) +
     ',"breakdown":' +
-    (serializeCanonicalJsonValue(f.breakdown) ?? 'null') +
+    serializedBreakdown +
     ',"issuedAt":' +
     JSON.stringify(f.issuedAt) +
     '}'

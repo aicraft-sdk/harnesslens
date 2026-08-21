@@ -128,3 +128,32 @@ describe('buildAccreditationCanonicalPayload -- non-plain-object values in break
     );
   });
 });
+
+describe('buildAccreditationCanonicalPayload -- breakdown: null vs breakdown: undefined (collision closed)', () => {
+  // Regression coverage for a real signature collision (2026-08-21 remediation cycle 3):
+  // `serializeCanonicalJsonValue(undefined)` correctly returns `undefined` (the "omit this key"
+  // signal used inside nested objects), but the top-level field-assembly line used to
+  // unconditionally coalesce THAT `undefined` result to the literal string `'null'` via
+  // `?? 'null'`. That made `breakdown: undefined` and `breakdown: null` canonicalize to the exact
+  // same byte string (`"breakdown":null`), even though they are distinct logical states. Not
+  // reachable via the only live caller today (the DTO requires `breakdown`, the DB column is
+  // `NOT NULL`), but this file is a byte-for-byte contract mirrored by the CLI and the future
+  // `accreditor/` package -- the canonicalizer's own "no two distinct states collide" invariant
+  // must hold on its own, not depend on an unrelated caller's validation.
+  it('serializes breakdown: null normally to "breakdown":null', () => {
+    const result = buildAccreditationCanonicalPayload({ ...baseFields, breakdown: null });
+    expect(result).toContain('"breakdown":null');
+  });
+
+  it('throws a clear error for breakdown: undefined instead of silently coalescing to null (collision closed)', () => {
+    const fieldsWithUndefinedBreakdown = { ...baseFields, breakdown: undefined } as any;
+    expect(() => buildAccreditationCanonicalPayload(fieldsWithUndefinedBreakdown)).toThrow(/breakdown/i);
+  });
+
+  it('breakdown: null and breakdown: undefined produce genuinely different outcomes (no collision)', () => {
+    const nullResult = buildAccreditationCanonicalPayload({ ...baseFields, breakdown: null });
+    const undefinedFields = { ...baseFields, breakdown: undefined } as any;
+    expect(nullResult).toContain('"breakdown":null');
+    expect(() => buildAccreditationCanonicalPayload(undefinedFields)).toThrow();
+  });
+});
