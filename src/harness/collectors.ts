@@ -4,6 +4,7 @@
  */
 
 import type { ScanContext } from '../types.js';
+import { collectClaudeCodePluginArtifacts, findClaudeCodePluginAnchors } from './plugin-manifest.js';
 import { CONTEXT_ROOT_FILES, type HarnessKind, specsForKind, type ToolId } from './registry.js';
 
 export interface HarnessArtifact {
@@ -25,12 +26,23 @@ function collectByKind(ctx: ScanContext, kind: HarnessKind): HarnessArtifact[] {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+function mergeDedup(base: HarnessArtifact[], extra: HarnessArtifact[]): HarnessArtifact[] {
+  const seen = new Set(base.map((a) => a.path));
+  const merged = [...base];
+  for (const a of extra) {
+    if (seen.has(a.path)) continue;
+    seen.add(a.path);
+    merged.push(a);
+  }
+  return merged.sort((a, b) => a.path.localeCompare(b.path));
+}
+
 export function collectRules(ctx: ScanContext): HarnessArtifact[] {
   return collectByKind(ctx, 'rules');
 }
 
 export function collectSkills(ctx: ScanContext): HarnessArtifact[] {
-  return collectByKind(ctx, 'skills');
+  return mergeDedup(collectByKind(ctx, 'skills'), collectClaudeCodePluginArtifacts(ctx, 'skills'));
 }
 
 export function collectCommands(ctx: ScanContext): HarnessArtifact[] {
@@ -38,11 +50,11 @@ export function collectCommands(ctx: ScanContext): HarnessArtifact[] {
 }
 
 export function collectSubagents(ctx: ScanContext): HarnessArtifact[] {
-  return collectByKind(ctx, 'subagents');
+  return mergeDedup(collectByKind(ctx, 'subagents'), collectClaudeCodePluginArtifacts(ctx, 'subagents'));
 }
 
 export function collectHookConfigs(ctx: ScanContext): HarnessArtifact[] {
-  return collectByKind(ctx, 'hooks');
+  return mergeDedup(collectByKind(ctx, 'hooks'), collectClaudeCodePluginArtifacts(ctx, 'hooks'));
 }
 
 export function collectMcpConfigs(ctx: ScanContext): HarnessArtifact[] {
@@ -66,6 +78,7 @@ export function detectHarnesses(ctx: ScanContext): ToolId[] {
       if (ctx.matching(spec.pathRegex).length > 0) tools.add(spec.toolId);
     }
   }
+  if (findClaudeCodePluginAnchors(ctx).length > 0) tools.add('claude-code-plugin');
   return [...tools].sort();
 }
 
