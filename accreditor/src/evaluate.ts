@@ -72,14 +72,27 @@ export function evaluateProfile(evidence: ProfileEvidence, profile: Accreditatio
   const checks = evidence.checks;
   const frameworkMapping = evidence.frameworkMapping ?? {};
 
+  // Fail loud, up front, on any shape defect -- rather than letting individual checks be silently
+  // dropped (unmapped dimension), crash with a context-free native TypeError (malformed mapping
+  // entry), or produce an internally-inconsistent breakdown (duplicate ids). See the CRITICAL/HIGH/
+  // MEDIUM findings this validation closes: docs/plans/2026-08-21-formal-certification-plan.md.
+  validateChecksShape(checks, frameworkMapping);
+
   // For each NIST function: covered iff at least one check whose dimension is mapped to that
   // function passed. Iterates `checks` in submission order, so output is deterministic for a
   // given input.
+  //
+  // Matching against `frameworkMapping[...].nistFunctions`/`.owaspIds` is deliberately
+  // case-sensitive (no `.toLowerCase()` normalization). This is a considered choice, not an
+  // oversight: the risk is asymmetric-safe -- a typo'd case mismatch can only ever undercount
+  // coverage (nudging the verdict toward `fail`), never silently manufacture a false `pass`.
   const nistFunctionEntries = profile.nistFunctions.map((fn): [string, NistFunctionCoverage] => {
     const passingCheckIds: string[] = [];
     const failingCheckIds: string[] = [];
     for (const check of checks) {
-      if (!frameworkMapping[check.dimension]?.nistFunctions.includes(fn)) continue;
+      // Non-null: validateChecksShape already proved every check.dimension has a well-formed
+      // frameworkMapping entry.
+      if (!frameworkMapping[check.dimension].nistFunctions.includes(fn)) continue;
       (check.passed ? passingCheckIds : failingCheckIds).push(check.id);
     }
     return [fn, { covered: passingCheckIds.length > 0, passingCheckIds, failingCheckIds }];
@@ -91,7 +104,7 @@ export function evaluateProfile(evidence: ProfileEvidence, profile: Accreditatio
   const dimensionsInSubmission = new Set(checks.map((check) => check.dimension));
   const owaspIdSet = new Set<string>();
   for (const dimension of dimensionsInSubmission) {
-    for (const owaspId of frameworkMapping[dimension]?.owaspIds ?? []) {
+    for (const owaspId of frameworkMapping[dimension].owaspIds) {
       owaspIdSet.add(owaspId);
     }
   }
@@ -102,7 +115,7 @@ export function evaluateProfile(evidence: ProfileEvidence, profile: Accreditatio
     const passingCheckIds: string[] = [];
     const failingCheckIds: string[] = [];
     for (const check of checks) {
-      if (!frameworkMapping[check.dimension]?.owaspIds.includes(owaspId)) continue;
+      if (!frameworkMapping[check.dimension].owaspIds.includes(owaspId)) continue;
       (check.passed ? passingCheckIds : failingCheckIds).push(check.id);
     }
     return [owaspId, { atRisk: passingCheckIds.length === 0, passingCheckIds, failingCheckIds }];
@@ -125,4 +138,57 @@ export function evaluateProfile(evidence: ProfileEvidence, profile: Accreditatio
       atRiskOwaspIds,
     },
   };
+}
+
+/**
+ * Validates `checks[]`/`frameworkMapping` shape before evaluation. Fails loud (throws) rather than
+ * letting any of the following happen silently:
+ *
+ * - a `check.dimension` with no key in `frameworkMapping` at all being dropped from the evaluation
+ *   entirely (previously: `frameworkMapping[check.dimension]?.nistFunctions.includes(fn)`
+ *   optional-chained past the missing key with no error, which can flip a would-be `fail` verdict
+ *   to `pass`);
+ * - a `frameworkMapping` entry that exists but is missing (or has a non-array) `nistFunctions`/
+ *   `owaspIds` throwing an unguarded, context-free native `TypeError` deep inside evaluation;
+ * - two `checks[]` entries sharing the same `id` (with possibly conflicting `passed` values)
+ *   silently both being recorded, producing an internally-inconsistent breakdown that shows the
+ *   same id as both passing and failing.
+ */
+function validateChecksShape(checks: readonly EvidenceCheck[], frameworkMapping: Record<string, FrameworkMappingEntry>): void {
+  const unmappedDimensions = new Set<string>();
+  const malformedDimensions = new Set<string>();
+  const seenIds = new Set<string>();
+  const duplicateIds = new Set<string>();
+
+  for (const check of checks) {
+    const mapping = frameworkMapping[check.dimension];
+    if (mapping === undefined) {
+      unmappedDimensions.add(check.dimension);
+    } else if (!Array.isArray(mapping.nistFunctions) || !Array.isArray(mapping.owaspIds)) {
+      malformedDimensions.add(check.dimension);
+    }
+
+    if (seenIds.has(check.id)) {
+      duplicateIds.add(check.id);
+    } else {
+      seenIds.add(check.id);
+    }
+  }
+
+  const problems: string[] = [];
+  if (unmappedDimensions.size > 0) {
+    problems.push(`dimension(s) with no frameworkMapping entry: ${[...unmappedDimensions].sort().join(', ')}`);
+  }
+  if (malformedDimensions.size > 0) {
+    problems.push(
+      `frameworkMapping entry missing/non-array nistFunctions or owaspIds for dimension(s): ${[...malformedDimensions].sort().join(', ')}`,
+    );
+  }
+  if (duplicateIds.size > 0) {
+    problems.push(`duplicate check id(s): ${[...duplicateIds].sort().join(', ')}`);
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`evaluateProfile: invalid checks[]/frameworkMapping shape -- ${problems.join('; ')}.`);
+  }
 }

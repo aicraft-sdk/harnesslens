@@ -134,6 +134,54 @@ describe('evaluateProfile', () => {
     );
   });
 
+  test('a check whose dimension has no key in frameworkMapping throws, naming the unmapped dimension, rather than silently dropping the check', () => {
+    const evidence = {
+      checks: [
+        { id: 'context-1', dimension: 'context', passed: true },
+        // 'ghost-dimension' has no entry in frameworkMapping below -- a naive `?.` optional-chain
+        // would silently drop this check from every function/id it should have contributed to,
+        // potentially flipping a would-be fail into a pass.
+        { id: 'ghost-1', dimension: 'ghost-dimension', passed: false },
+      ],
+      frameworkMapping: {
+        context: { nistFunctions: ['Govern', 'Map'], owaspIds: ['ASI01', 'ASI06'] },
+      },
+    };
+
+    expect(() => evaluateProfile(evidence, nistOwaspBaselineV1)).toThrow(/ghost-dimension/);
+  });
+
+  test('a frameworkMapping entry missing nistFunctions/owaspIds arrays throws a structured error instead of crashing with a native TypeError', () => {
+    const evidence = {
+      checks: [
+        { id: 'context-1', dimension: 'context', passed: true },
+        { id: 'broken-1', dimension: 'broken', passed: true },
+      ],
+      frameworkMapping: {
+        context: { nistFunctions: ['Govern', 'Map'], owaspIds: ['ASI01', 'ASI06'] },
+        // 'broken' exists as a key but is missing both arrays -- malformed/incomplete shape.
+        broken: {},
+      },
+    };
+
+    expect(() => evaluateProfile(evidence as never, nistOwaspBaselineV1)).toThrow(/broken/);
+  });
+
+  test('two checks sharing the same id throw a structured error naming the duplicate, instead of producing an internally-inconsistent breakdown', () => {
+    const evidence = {
+      checks: [
+        { id: 'dup-1', dimension: 'context', passed: true },
+        // Same id as above, conflicting passed value.
+        { id: 'dup-1', dimension: 'context', passed: false },
+      ],
+      frameworkMapping: {
+        context: { nistFunctions: ['Govern', 'Map'], owaspIds: ['ASI01', 'ASI06'] },
+      },
+    };
+
+    expect(() => evaluateProfile(evidence, nistOwaspBaselineV1)).toThrow(/dup-1/);
+  });
+
   test('an OWASP id with zero checks mapped to it anywhere in the submission is not counted as at-risk', () => {
     const evidence = {
       // No 'hooks' or 'exit-gate' checks are present, so 'ASI10' (only reachable via 'exit-gate')
