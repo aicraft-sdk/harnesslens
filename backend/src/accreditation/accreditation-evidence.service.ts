@@ -4,6 +4,7 @@ import { isUUID } from 'class-validator';
 import type { Repository } from 'typeorm';
 import { Accreditation } from './entities/accreditation.entity';
 import { Submission } from '../submissions/entities/submission.entity';
+import { AccreditorSigningKey } from './entities/accreditor-signing-key.entity';
 
 export interface AccreditationEvidence {
   id: string;
@@ -16,6 +17,7 @@ export interface AccreditationEvidence {
   issuedAt: string;
   signature: string;
   keyId: string;
+  publicKey: string | null;
 }
 
 @Injectable()
@@ -23,11 +25,27 @@ export class AccreditationEvidenceService {
   constructor(
     @InjectRepository(Accreditation) private readonly accreditationsRepo: Repository<Accreditation>,
     @InjectRepository(Submission) private readonly submissionsRepo: Repository<Submission>,
+    @InjectRepository(AccreditorSigningKey)
+    private readonly accreditorSigningKeysRepo: Repository<AccreditorSigningKey>,
   ) {}
+
+  /**
+   * Denormalizes the signing key's `publicKey` onto the returned record so `accreditor
+   * verify-accreditation` can verify the signature from this single response, without a second
+   * endpoint round trip (Task 4.2's behavior contract). Mirrors SubmissionEvidenceService's
+   * identical `keyId` -> `publicKey` lookup exactly, including Durable Decision 8: revocation is
+   * not retroactive here -- this never checks `revokedAt`, so an already-issued accreditation's
+   * originally-stored signature/payload/publicKey survives a later key revocation unchanged.
+   */
+  private async resolvePublicKey(keyId: string): Promise<string | null> {
+    const key = await this.accreditorSigningKeysRepo.findOneBy({ keyId });
+    return key?.publicKey ?? null;
+  }
 
   // Explicit field whitelist -- never `{ ...accreditation }` (never leak an internal relation
   // object or any future entity field by accident).
-  private toEvidence(accreditation: Accreditation): AccreditationEvidence {
+  private async toEvidence(accreditation: Accreditation): Promise<AccreditationEvidence> {
+    const publicKey = await this.resolvePublicKey(accreditation.keyId);
     return {
       id: accreditation.id,
       submissionId: accreditation.submissionId,
@@ -39,6 +57,7 @@ export class AccreditationEvidenceService {
       issuedAt: accreditation.issuedAt.toISOString(),
       signature: accreditation.signature,
       keyId: accreditation.keyId,
+      publicKey,
     };
   }
 
@@ -96,6 +115,6 @@ export class AccreditationEvidenceService {
     }
 
     const rows = await this.accreditationsRepo.find({ where: { submissionId } });
-    return rows.map((row) => this.toEvidence(row));
+    return Promise.all(rows.map((row) => this.toEvidence(row)));
   }
 }
