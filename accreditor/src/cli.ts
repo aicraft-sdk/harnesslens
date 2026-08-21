@@ -33,10 +33,13 @@ const defaultIO: CliIO = {
   stderr: (s) => process.stderr.write(s),
 };
 
-// This is a reference implementation, not an official accrediting body (Phase 5 adds a
-// machine-enforced disclaimer spec/README; this help text intentionally already avoids any
-// certification-claim language per the guardrail this whole feature is built around).
+// This is a reference implementation, not an official accrediting body -- machine-enforced by
+// accreditor/src/no-leaked-certification-claims.spec.ts (Phase 5), which asserts this exact
+// disclaimer text is present in --help output, not just documented in prose.
 const HELP = `accreditor -- reference NIST-AI-RMF/OWASP-Agentic-Top-10 profile evaluator for harnesslens evidence packages
+
+DISCLAIMER: This is a reference implementation only. It is not an official accrediting body, and
+a PASS/FAIL verdict it produces is not a legal, regulatory, or industry certification of any kind.
 
 Usage:
   accreditor keygen [--force]
