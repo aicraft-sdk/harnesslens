@@ -13,8 +13,7 @@
  * arrays), and a malformed-key/malformed-shape guard -- never a crash, never a false success.
  */
 
-import { sign } from 'node:crypto';
-import { createPublicKey, verify } from 'node:crypto';
+import { createPublicKey, sign, verify } from 'node:crypto';
 import { generateAndSaveAccreditorKey, loadAccreditorKey } from './keys.js';
 import { buildAccreditationCanonicalPayload, type CanonicalAccreditationFields } from './canonical-accreditation-payload.js';
 import { evaluateProfile, type ProfileEvidence } from './evaluate.js';
