@@ -59,3 +59,8 @@ verification at all for a tool whose purpose is trustworthy verification.
   `src/cli.ts` and `src/verify-package.ts` — five separate crash/false-success sites were found and
   fixed incrementally across Phase 6's review/hunt cycles by not applying this pattern
   consistently the first time.
+- **Reused elsewhere:** `docs/plans/2026-08-21-formal-certification-plan.md`'s Task 4.2 applied
+  this exact guard checklist from `accreditor/src/cli.ts`'s first commit (`evaluate` and
+  `verify-accreditation`, consuming `GET /submissions/:id/evidence` and
+  `GET /accreditations/:id` respectively) — confirming the pattern generalizes to a second,
+  independently maintained package rather than being re-discovered incrementally there too.
