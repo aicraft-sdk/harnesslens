@@ -31,8 +31,18 @@ describe('no "certified"/"ISO-compliant" language anywhere in backend source', (
     }
   });
 
+  it('backend/README.md is clean', () => {
+    const text = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    expect(FORBIDDEN.test(text), 'backend/README.md contains forbidden certification language').toBe(false);
+  });
+
   it('flags a constructed "Verified Secure" claim', () => {
     expect(FORBIDDEN.test('This tool is Verified Secure by our team.')).toBe(true);
+  });
+
+  it('would flag a constructed certification claim if introduced into backend/README.md', () => {
+    const text = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+    expect(FORBIDDEN.test(`${text}\n\nThis backend is ISO-compliant.`)).toBe(true);
   });
 
   it('does not flag existing legitimate uses of "verified"', () => {
