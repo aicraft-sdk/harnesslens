@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createScanContext } from '../scan.js';
-import { findClaudeCodePluginAnchors } from './plugin-manifest.js';
+import { collectClaudeCodePluginArtifacts, findClaudeCodePluginAnchors } from './plugin-manifest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_ROOT = path.resolve(__dirname, '../../test/fixtures');
@@ -42,5 +42,43 @@ describe('findClaudeCodePluginAnchors', () => {
     expect(anchors).toEqual([
       { manifestPath: 'plugins/foo+bar/.claude-plugin/plugin.json', root: 'plugins/foo+bar' },
     ]);
+  });
+});
+
+describe('collectClaudeCodePluginArtifacts', () => {
+  it('finds skills anchored under a root-level plugin.json (scan root IS the plugin)', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-as-root'));
+    const skills = collectClaudeCodePluginArtifacts(ctx, 'skills');
+    expect(skills.map((s) => s.path)).toEqual(['skills/example-skill/SKILL.md']);
+    expect(skills[0]!.toolId).toBe('claude-code-plugin');
+  });
+
+  it('finds subagents anchored under a nested plugin.json', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-nested'));
+    const agents = collectClaudeCodePluginArtifacts(ctx, 'subagents');
+    expect(agents.map((a) => a.path)).toEqual(['third-party/some-plugin/agents/example-agent.md']);
+  });
+
+  it('finds hooks.json directly under the anchor', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-as-root'));
+    const hooks = collectClaudeCodePluginArtifacts(ctx, 'hooks');
+    expect(hooks.map((h) => h.path)).toEqual(['hooks.json']);
+  });
+
+  it('finds hooks/hooks.json when hooks.json itself is absent', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-nested'));
+    const hooks = collectClaudeCodePluginArtifacts(ctx, 'hooks');
+    expect(hooks.map((h) => h.path)).toEqual(['third-party/some-plugin/hooks/hooks.json']);
+  });
+
+  it('does not false-positive on an unrelated skills/ directory with no plugin.json anchor', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'level-2')); // has .cursor/skills, no .claude-plugin
+    expect(collectClaudeCodePluginArtifacts(ctx, 'skills')).toEqual([]);
+  });
+
+  it('never constructs a RegExp from the anchor path (metachar-safe)', () => {
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-metachar'));
+    const skills = collectClaudeCodePluginArtifacts(ctx, 'skills');
+    expect(skills.map((s) => s.path)).toEqual(['plugins/foo+bar/skills/example-skill/SKILL.md']);
   });
 });
