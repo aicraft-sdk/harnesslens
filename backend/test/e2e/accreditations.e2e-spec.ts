@@ -19,6 +19,7 @@ import { AddAccreditorTables1787314113745 } from '../../src/migrations/178731411
 import { AddAccreditations1787316949833 } from '../../src/migrations/1787316949833-AddAccreditations';
 import { createGlobalValidationPipe } from '../../src/common/validation-pipe.factory';
 import { buildAccreditationCanonicalPayload, type CanonicalAccreditationFields } from '../../src/accreditation/canonical-accreditation-payload';
+import { verifyEd25519 } from '../../src/signing/ed25519';
 
 const breakdown = { functions: { Govern: true, Map: true, Measure: true, Manage: true }, atRiskOwaspIds: [] };
 
@@ -389,5 +390,49 @@ describe('POST /submissions/:id/accreditations, GET /accreditations/:id, GET /su
 
     const listRes = await request(app.getHttpServer()).get(`/submissions/${submissionId}/accreditations`).expect(200);
     expect(listRes.body).toHaveLength(2);
+  });
+
+  it('survives real Postgres jsonb key reordering: GET response breakdown re-canonicalizes and re-verifies against the original signature', async () => {
+    const { submissionId } = await registerAccountAndSubmitEvidence('acme');
+    const { accreditor, privateKey, publicKeyBase64, keyId } = await registerAccreditorAndKey('nist-labs');
+
+    // Deliberately NOT already in jsonb's own length-then-lexicographic storage order (Map(3),
+    // Govern(6), Manage(6), Measure(7)) -- insertion order here is arbitrary, proving the fix
+    // works regardless of what Postgres does to it on write.
+    const reorderedBreakdown = {
+      functions: { Manage: true, Govern: true, Measure: true, Map: false },
+      atRiskOwaspIds: ['LLM03'],
+    };
+    const fields: CanonicalAccreditationFields = {
+      submissionId,
+      profileId: 'nist-owasp-baseline-v1',
+      profileVersion: '1.0.0',
+      verdict: 'fail',
+      breakdown: reorderedBreakdown,
+      issuedAt: '2026-08-21T00:00:00.000Z',
+    };
+    const signature = signAccreditation(privateKey, fields);
+
+    const createRes = await request(app.getHttpServer())
+      .post(`/submissions/${submissionId}/accreditations`)
+      .send(accreditationBody(fields, { accreditorId: accreditor.accreditorId, keyId, signature }))
+      .expect(201);
+
+    // Fetch back via the real read path -- this is the exact response
+    // `accreditor verify-accreditation` (Phase 4, not yet built) will rebuild its canonical
+    // payload from. Postgres jsonb may have reordered `breakdown`'s object keys on storage.
+    const getRes = await request(app.getHttpServer()).get(`/accreditations/${createRes.body.id}`).expect(200);
+
+    const rebuiltCanonical = buildAccreditationCanonicalPayload({
+      submissionId: getRes.body.submissionId,
+      profileId: getRes.body.profileId,
+      profileVersion: getRes.body.profileVersion,
+      verdict: getRes.body.verdict,
+      breakdown: getRes.body.breakdown,
+      issuedAt: getRes.body.issuedAt,
+    });
+
+    const isValid = verifyEd25519(publicKeyBase64, rebuiltCanonical, getRes.body.signature as string);
+    expect(isValid).toBe(true);
   });
 });
