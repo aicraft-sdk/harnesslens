@@ -155,8 +155,10 @@ CLI's `verify-package` command, which calls it) already does.
 ### Known v1 limitations (not silently hidden)
 
 - **No rate limiting on `POST /accounts`, signing-key, or repo-visibility endpoints** — only
-  `POST /submissions` is guarded by `@nestjs/throttler` (`ThrottlerGuard`). Account/signing-key/
-  visibility endpoints are lower-volume, authenticated-write paths, but are not yet rate-limited.
+  `POST /submissions` and `POST /submissions/:id/accreditations` are guarded by `@nestjs/throttler`
+  (`ThrottlerGuard`), sharing the same `SUBMIT_RATE_LIMIT_PER_MIN` bucket. Account/signing-key/
+  visibility endpoints (including the new accreditor-identity ones) are lower-volume,
+  authenticated-write paths, but are not yet rate-limited.
 - **No endpoint to list/discover a repo's internal UUID.** `PATCH
   /accounts/:accountId/repos/:repoId/visibility` takes the repo's internal UUID primary key, not
   its `org/repo` string — there is currently no `GET /accounts/:accountId/repos` (or similar)
