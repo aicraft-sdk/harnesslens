@@ -171,6 +171,79 @@ CLI's `verify-package` command, which calls it) already does.
 - **Hosting/cloud provider is not chosen.** This package defines the app and its local/container
   packaging only.
 
+## Accreditation
+
+Structurally separate from this package's own trust-tier model: an *accreditor* is a distinct
+identity from an *account* (a new `accreditors` table, never a role flag on `accounts`), and all
+pass/fail evaluation logic lives entirely outside `backend/`, in the separate `accreditor/`
+reference-implementation package at the repo root (its own `package.json`, no dependency on this
+one — see that package's own README). `backend/` only registers accreditor identities, verifies
+an already-computed, already-signed accreditation record against a submission's evidence, and
+serves it back — it never computes or claims a pass/fail verdict of its own.
+
+### Accreditor identity (`POST /accreditors`, `POST`/`DELETE /accreditors/:id/signing-keys`)
+
+- `POST /accreditors` — intentionally unauthenticated (mirrors `POST /accounts`): issues a raw
+  bearer API key exactly once in the response; only its SHA-256 hash is ever persisted
+  (`accreditors.api_key_hash`). A duplicate `name` is rejected with 409.
+- `POST /accreditors/:accreditorId/signing-keys` / `DELETE
+  /accreditors/:accreditorId/signing-keys/:keyId` — guarded by a dedicated
+  `AccreditorApiKeyGuard` (never reuses the account-holder `ApiKeyGuard`), plus a
+  tenant-isolation check: the authenticated accreditor (resolved from `Authorization: Bearer
+  <apiKey>`) must match the `:accreditorId` route param or the request is rejected with 403.
+  Revoking a `keyId` that belongs to a different accreditor is indistinguishable from revoking
+  one that never existed at all — both return 404 (the same `WHERE keyId AND accreditorId`-scoped
+  update pattern `SigningKeysService.revoke` already established for account-holder keys).
+
+### Accreditation write path (`POST /submissions/:id/accreditations`)
+
+Throttled by the same `ThrottlerGuard` + `SUBMIT_RATE_LIMIT_PER_MIN` bucket `POST /submissions`
+uses (no new env var, no new `ThrottlerModule` registration). Rejects outright (400, a single
+generic "invalid signature" reason shared across every signing-key-related failure, so a caller
+can never use response content as an oracle) when: the referenced submission doesn't exist or has
+no per-check evidence (`checks: null`); the claimed `keyId` doesn't exist, is revoked, or belongs
+to a different `accreditorId` than the one claimed in the request body — the same
+key-bound-to-identity discipline the 2026-08-14 verified-tier CRITICAL bug established as
+non-negotiable for this codebase, applied here from the first commit; or the reconstructed
+canonical accreditation payload's signature doesn't verify against that key. The server never
+accepts a client-supplied canonical string — it always rebuilds it itself
+(`backend/src/accreditation/canonical-accreditation-payload.ts`) from the already-validated
+request fields before verifying, and never auto-provisions an unknown accreditor or key (an
+unknown `accreditorId`/`keyId` is rejected, not registered on the fly). Accreditation records are
+insert-only/append-only — there is no update or delete endpoint, and multiple accreditors (or the
+same one, re-run) may issue separate records against the same submission.
+
+### Accreditation read endpoints (`GET /accreditations/:id`, `GET /submissions/:id/accreditations`)
+
+Same field-whitelisted, visibility-aware pattern as the Evidence endpoint above. Returns:
+`id, submissionId, accreditorId, profileId, profileVersion, verdict, breakdown, issuedAt,
+signature, keyId, publicKey` — `publicKey` is denormalized from the signing key looked up by
+`keyId` (same reasoning as the Evidence endpoint's own `publicKey` field: lets `accreditor
+verify-accreditation` verify a fetched record's signature from this single response, without a
+second round trip). Guarded by `OptionalApiKeyGuard`; respects the same private-repo visibility
+model as `GET /submissions/:id/evidence`: an unknown/malformed id and a private repo's
+accreditation the caller doesn't own are intentionally indistinguishable (404, never 403). `GET
+/submissions/:id/accreditations` returns an empty array (never a 404) for a visible submission
+that has no accreditation records yet. As with the Evidence endpoint, a later key revocation is
+not retroactive — an already-issued accreditation keeps its originally-stored
+signature/payload/publicKey unchanged.
+
+### Known limitations (not silently hidden)
+
+- **No rate limiting on `POST /accreditors` or the signing-key registration/revocation
+  endpoints** — same gap as the account-holder equivalents above; only the accreditation write
+  path is throttled.
+- **`breakdown` is schema-agnostic** (`jsonb`, `unknown` on the backend) — its shape is entirely
+  owned by whichever accreditor/profile produced it and is not validated against a fixed schema
+  server-side. Canonicalizing it for signature verification needed a recursive,
+  sort-keys-then-serialize-directly implementation (rather than the fixed field-by-field rebuild
+  the submission payload uses) to survive `jsonb` key reordering, a `__proto__`/integer-key V8
+  enumeration collision, and an `undefined`/`null` collision found and fixed before this surface
+  ever shipped — see
+  `docs/decisions/2026-08-21-accreditation-canonical-payload-serialization-decision.md`.
+- **No endpoint to list an accreditor's own signing keys or issued accreditations** — mirrors the
+  same missing list/discovery gap already documented for account-holder repos above.
+
 ## Canonical payload contract
 
 Implemented client-side by the `harnesslens` CLI (`harnesslens keygen`/`submit --sign`/
