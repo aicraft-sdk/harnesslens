@@ -1,0 +1,21 @@
+{
+  "name": "agentic-accreditation-reference",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Reference implementation of a pure NIST-AI-RMF/OWASP-Agentic-Top-10 profile evaluator for harnesslens signed evidence packages. Deliberately unbranded and structurally separate from harnesslens -- not an official accrediting body. See docs/plans/2026-08-21-formal-certification-design.md.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.4.0",
+    "vitest": "^3.0.0",
+    "@vitest/coverage-v8": "^3.0.5"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}
