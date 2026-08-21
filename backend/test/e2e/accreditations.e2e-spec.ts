@@ -186,7 +186,19 @@ describe('POST /submissions/:id/accreditations, GET /accreditations/:id, GET /su
       keyId,
     });
     expect(Object.keys(getRes.body).sort()).toEqual(
-      ['id', 'submissionId', 'accreditorId', 'profileId', 'profileVersion', 'verdict', 'breakdown', 'issuedAt', 'signature', 'keyId'].sort(),
+      [
+        'id',
+        'submissionId',
+        'accreditorId',
+        'profileId',
+        'profileVersion',
+        'verdict',
+        'breakdown',
+        'issuedAt',
+        'signature',
+        'keyId',
+        'publicKey',
+      ].sort(),
     );
 
     const listRes = await request(app.getHttpServer()).get(`/submissions/${submissionId}/accreditations`).expect(200);
