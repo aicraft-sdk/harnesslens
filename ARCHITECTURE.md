@@ -160,10 +160,38 @@ note below for the one exception now under construction):
   evidence package, submit it, and anyone can independently confirm the signature holds — while
   harnesslens itself still computes no pass/fail accreditation verdict of its own; it only
   produces evidence that a third party can check.
-- **Formal ISO/accreditation-style certification.** Everything shipped or planned here uses
-  "maps to"/"aligned to" language only (see `no-certification-claims.spec.ts`) — no accredited
-  pass/fail mechanism against NIST AI RMF or OWASP exists, and building one is a distinct,
-  unscoped decision.
+- **Formal ISO/accreditation-style certification.** Previously scoped as a distinct, unscoped
+  decision — no longer just an open idea. A design
+  (`docs/plans/2026-08-21-formal-certification-design.md`) and execution plan
+  (`docs/plans/2026-08-21-formal-certification-plan.md`) were approved for a genuine,
+  machine-checkable, independently-signed pass/fail accreditation mechanism, scored against a
+  versioned NIST AI RMF / OWASP Agentic AI Top 10 coverage profile (`nist-owasp-baseline-v1`).
+  **Status (2026-08-21): Phases 0-5 built and verified** (Phase 6's docs updates are this note;
+  Task 6.3's live cross-package round trip is run separately). What shipped is two new,
+  structurally separate surfaces, neither of which is this package itself: a
+  `backend/src/accreditation/` module (accreditor identity via new `accreditors` +
+  `accreditor_signing_keys` tables, an unauthenticated `POST /accreditors` mirroring
+  `POST /accounts`, an `AccreditorApiKeyGuard`-guarded + tenant-isolation-checked signing-key
+  registration/revocation, and a throttled `POST /submissions/:id/accreditations` that
+  server-reconstructs the canonical accreditation payload and rejects any signature not bound to
+  the claimed `accreditorId` — the same key-to-identity binding discipline the 2026-08-14
+  CRITICAL trust-tier bug established as non-negotiable for this codebase), and a brand-new
+  top-level `accreditor/` reference-implementation package (its own `package.json`, no
+  dependency on this package's) that owns every piece of pass/fail evaluation logic
+  (`evaluateProfile`, the `nist-owasp-baseline-v1` profile data) and ships a
+  `keygen`/`evaluate [--submit]`/`verify-accreditation` CLI mirroring the root CLI's own
+  key-management and independent-verification pattern. The boundary this item exists to protect
+  was never crossed: this package itself still computes no pass/fail verdict of its own — all
+  evaluation happens inside the separate `accreditor/` package, and the backend only stores and
+  serves a signed opinion from it; `no-certification-claims.spec.ts` (root) was not modified, and
+  the same guardrail now has parity coverage on both new surfaces
+  (`backend/src/no-certification-claims.spec.ts`,
+  `accreditor/src/no-leaked-certification-claims.spec.ts`). Phase 2 (the account-bound signature
+  verification path) took 3 remediation cycles to harden a schema-agnostic canonical-payload
+  serializer against three real signature-collision bugs (Postgres jsonb key reordering, a
+  `__proto__`/integer-key V8 enumeration collision, and an `undefined`/`null` collision) — see
+  `docs/decisions/2026-08-21-accreditation-canonical-payload-serialization-decision.md` for the
+  decision record.
 - How this relates to the existing `runMultiRepoAudit` rollup, which already aggregates
   fleet-wide scores but has no public/external-facing surface today.
 - **A real detection gap found while prototyping a self-audit badge for craftflow itself**:
