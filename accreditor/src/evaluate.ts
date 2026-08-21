@@ -144,10 +144,12 @@ export function evaluateProfile(evidence: ProfileEvidence, profile: Accreditatio
  * Validates `checks[]`/`frameworkMapping` shape before evaluation. Fails loud (throws) rather than
  * letting any of the following happen silently:
  *
- * - a `check.dimension` with no key in `frameworkMapping` at all being dropped from the evaluation
- *   entirely (previously: `frameworkMapping[check.dimension]?.nistFunctions.includes(fn)`
- *   optional-chained past the missing key with no error, which can flip a would-be `fail` verdict
- *   to `pass`);
+ * - a `check.dimension` with no key in `frameworkMapping` at all -- or a key whose value is
+ *   literally `null` (ordinary output from `JSON.parse` of untrusted network JSON, not merely an
+ *   absent key) -- being dropped from the evaluation entirely (previously: an optional chain like
+ *   `frameworkMapping[check.dimension]?.nistFunctions.includes(fn)` passed past the missing key
+ *   with no error, which can flip a would-be `fail` verdict to `pass`; a `null` value fell through
+ *   an `=== undefined` check into an unguarded property access and crashed instead);
  * - a `frameworkMapping` entry that exists but is missing (or has a non-array) `nistFunctions`/
  *   `owaspIds` throwing an unguarded, context-free native `TypeError` deep inside evaluation;
  * - two `checks[]` entries sharing the same `id` (with possibly conflicting `passed` values)
@@ -162,7 +164,7 @@ function validateChecksShape(checks: readonly EvidenceCheck[], frameworkMapping:
 
   for (const check of checks) {
     const mapping = frameworkMapping[check.dimension];
-    if (mapping === undefined) {
+    if (mapping === undefined || mapping === null) {
       unmappedDimensions.add(check.dimension);
     } else if (!Array.isArray(mapping.nistFunctions) || !Array.isArray(mapping.owaspIds)) {
       malformedDimensions.add(check.dimension);

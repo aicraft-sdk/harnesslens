@@ -151,6 +151,36 @@ describe('evaluateProfile', () => {
     expect(() => evaluateProfile(evidence, nistOwaspBaselineV1)).toThrow(/ghost-dimension/);
   });
 
+  test('a frameworkMapping entry whose value is literally null (ordinary JSON.parse output, not an absent key) is treated as unmapped, not a native TypeError crash', () => {
+    const evidence = {
+      checks: [
+        { id: 'context-1', dimension: 'context', passed: true },
+        // 'nullish-dimension' has a key in frameworkMapping below, but the value is `null` -- this is
+        // completely ordinary output from `JSON.parse` of untrusted network JSON, and must not reach
+        // `mapping.nistFunctions` (which would throw a native, unguarded TypeError) before the
+        // Array.isArray check runs.
+        { id: 'nullish-1', dimension: 'nullish-dimension', passed: true },
+      ],
+      frameworkMapping: {
+        context: { nistFunctions: ['Govern', 'Map'], owaspIds: ['ASI01', 'ASI06'] },
+        'nullish-dimension': null,
+      },
+    };
+
+    let thrown: unknown;
+    try {
+      evaluateProfile(evidence as never, nistOwaspBaselineV1);
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toMatch(
+      /dimension\(s\) with no frameworkMapping entry:.*nullish-dimension/,
+    );
+    expect((thrown as Error).message).not.toMatch(/Cannot read propert/);
+  });
+
   test('a frameworkMapping entry missing nistFunctions/owaspIds arrays throws a structured error instead of crashing with a native TypeError', () => {
     const evidence = {
       checks: [
