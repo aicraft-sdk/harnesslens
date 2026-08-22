@@ -1,0 +1,125 @@
+import { randomBytes } from 'node:crypto';
+import { Test } from '@nestjs/testing';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { DataSource, type Repository } from 'typeorm';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../../src/app.module';
+import { Account } from '../../src/accounts/entities/account.entity';
+import { SigningKey } from '../../src/signing-keys/entities/signing-key.entity';
+import { Repo } from '../../src/repos/entities/repo.entity';
+import { Submission } from '../../src/submissions/entities/submission.entity';
+import { RejectedSubmission } from '../../src/submissions/entities/rejected-submission.entity';
+import { InitSchema1786633235167 } from '../../src/migrations/1786633235167-InitSchema';
+import { AddChecksToSubmissions1787126020558 } from '../../src/migrations/1787126020558-AddChecksToSubmissions';
+import { AddAccreditorTables1787314113745 } from '../../src/migrations/1787314113745-AddAccreditorTables';
+import { AddAccreditations1787316949833 } from '../../src/migrations/1787316949833-AddAccreditations';
+
+let container: StartedPostgreSqlContainer;
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('postgres:16-alpine').start();
+  process.env.DATABASE_URL = container.getConnectionUri();
+  const migrationDs = new DataSource({
+    type: 'postgres',
+    url: container.getConnectionUri(),
+    entities: [Account, SigningKey, Repo, Submission, RejectedSubmission],
+    migrations: [InitSchema1786633235167, AddChecksToSubmissions1787126020558, AddAccreditorTables1787314113745, AddAccreditations1787316949833],
+  });
+  await migrationDs.initialize();
+  await migrationDs.runMigrations();
+  await migrationDs.destroy();
+}, 60_000);
+
+afterAll(async () => {
+  await container.stop();
+});
+
+describe('GET /orgs/:org/rollup', () => {
+  let app: import('@nestjs/common').INestApplication;
+  let dataSource: DataSource;
+  let accountsRepo: Repository<Account>;
+  let reposRepo: Repository<Repo>;
+  let submissionsRepo: Repository<Submission>;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    dataSource = moduleRef.get(DataSource);
+    accountsRepo = dataSource.getRepository(Account);
+    reposRepo = dataSource.getRepository(Repo);
+    submissionsRepo = dataSource.getRepository(Submission);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(async () => {
+    // Each test starts from a clean slate so exact-count/exact-shape assertions below aren't
+    // affected by earlier tests sharing the same Testcontainers Postgres.
+    await dataSource.query('TRUNCATE TABLE submissions, repos, accounts RESTART IDENTITY CASCADE');
+  });
+
+  // Locally-scoped seed helper (not query-public-list.e2e-spec.ts's shared seedSubmission): this
+  // endpoint needs a `level` override the shared helper doesn't support (see plan Task 1.2).
+  async function seedSubmission(
+    repoId: string,
+    overrides: { score?: number; level?: { index: number; name: string } } = {},
+    repoOverrides: { visibility?: 'public' | 'private' } = {},
+  ): Promise<Repo> {
+    const orgName = repoId.split('/')[0]!;
+    let account = await accountsRepo.findOneBy({ orgName });
+    if (!account) {
+      account = await accountsRepo.save(
+        accountsRepo.create({ orgName, apiKeyHash: randomBytes(32).toString('hex') }),
+      );
+    }
+    let repo = await reposRepo.findOneBy({ repoId });
+    if (!repo) {
+      repo = await reposRepo.save(
+        reposRepo.create({ repoId, accountId: account.id, visibility: repoOverrides.visibility ?? 'public' }),
+      );
+    }
+    await submissionsRepo.insert({
+      repoId: repo.id,
+      score: String(overrides.score ?? 50),
+      level: overrides.level ?? { index: 1, name: 'L1' },
+      dimensions: [],
+      frameworkMapping: {},
+      commitSha: 'a'.repeat(40),
+      scannedAt: new Date(),
+      verified: false,
+    });
+    return repo;
+  }
+
+  it("returns the aggregate for an org's public repos, unauthenticated", async () => {
+    await seedSubmission('acme/widgets', { score: 15, level: { index: 0, name: 'Unharnessed' } });
+    await seedSubmission('acme/gadgets', { score: 95, level: { index: 4, name: 'Self-correcting' } });
+
+    const res = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(200);
+
+    expect(res.body).toMatchObject({ org: 'acme', repoCount: 2, averageScorePercent: 55, averageLevelIndex: 2 });
+  });
+
+  it('returns 404 for an org that has never been seen', async () => {
+    await request(app.getHttpServer()).get('/orgs/never-seen/rollup').expect(404);
+  });
+
+  it("returns 404 for an org whose only repo is private, unauthenticated", async () => {
+    await seedSubmission('acme/secret', { score: 50 }, { visibility: 'private' });
+    await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(404);
+  });
+
+  it('excludes a private repo from an unauthenticated org rollup that also has public repos', async () => {
+    await seedSubmission('acme/widgets', { score: 15, level: { index: 0, name: 'Unharnessed' } });
+    await seedSubmission('acme/secret', { score: 95 }, { visibility: 'private' });
+
+    const res = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(200);
+
+    expect(res.body.repoCount).toBe(1);
+    expect(res.body.averageScorePercent).toBe(15);
+  });
+});
