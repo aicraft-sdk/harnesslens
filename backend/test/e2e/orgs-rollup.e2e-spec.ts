@@ -95,6 +95,42 @@ describe('GET /orgs/:org/rollup', () => {
     return repo;
   }
 
+  // Mirrors query-private.e2e-spec.ts's registerAccount helper: goes through the real
+  // POST /accounts endpoint (not a direct repo insert) so the resulting apiKey is genuinely valid
+  // against OptionalApiKeyGuard's hashing/lookup path, not just a DB row that happens to exist.
+  async function registerAccount(orgName: string) {
+    const res = await request(app.getHttpServer()).post('/accounts').send({ orgName }).expect(201);
+    return res.body as { accountId: string; apiKey: string };
+  }
+
+  // Seeds a submission for a specific, already-registered account/org (as opposed to
+  // seedSubmission above, which auto-creates an account with a throwaway, never-returned API key
+  // the moment it first sees a given orgName). Needed here because Task 2.2's tests must seed a
+  // private repo under an org whose *real* apiKey (from registerAccount) they already hold, so
+  // both an owning-account request and a different-account request can be exercised against the
+  // same seeded data.
+  async function seedSubmissionForAccount(
+    accountId: string,
+    repoId: string,
+    overrides: { score?: number; level?: { index: number; name: string } } = {},
+    repoOverrides: { visibility?: 'public' | 'private' } = {},
+  ): Promise<Repo> {
+    const repo = await reposRepo.save(
+      reposRepo.create({ repoId, accountId, visibility: repoOverrides.visibility ?? 'public' }),
+    );
+    await submissionsRepo.insert({
+      repoId: repo.id,
+      score: String(overrides.score ?? 50),
+      level: overrides.level ?? { index: 1, name: 'L1' },
+      dimensions: [],
+      frameworkMapping: {},
+      commitSha: 'a'.repeat(40),
+      scannedAt: new Date(),
+      verified: false,
+    });
+    return repo;
+  }
+
   it("returns the aggregate for an org's public repos, unauthenticated", async () => {
     await seedSubmission('acme/widgets', { score: 15, level: { index: 0, name: 'Unharnessed' } });
     await seedSubmission('acme/gadgets', { score: 95, level: { index: 4, name: 'Self-correcting' } });
@@ -147,6 +183,57 @@ describe('GET /orgs/:org/rollup', () => {
 
     expect(res.body.repoCount).toBe(1);
     expect(res.body.averageScorePercent).toBe(15);
+  });
+
+  it("an authenticated owning account sees its private repos folded into its own org rollup", async () => {
+    const { apiKey } = await registerAccount('acme');
+    const account = await accountsRepo.findOneByOrFail({ orgName: 'acme' });
+    await seedSubmissionForAccount(account.id, 'acme/widgets', { score: 15, level: { index: 0, name: 'Unharnessed' } });
+    await seedSubmissionForAccount(account.id, 'acme/secret', { score: 95, level: { index: 4, name: 'Self-correcting' } }, { visibility: 'private' });
+
+    const res = await request(app.getHttpServer())
+      .get('/orgs/acme/rollup')
+      .set('Authorization', `Bearer ${apiKey}`)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      org: 'acme',
+      repoCount: 2,
+      averageScorePercent: 55,
+      averageLevelIndex: 2,
+      levelCounts: { Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 },
+    });
+  });
+
+  it("an authenticated DIFFERENT account sees the exact same response body as an unauthenticated caller -- never a partial leak", async () => {
+    const { apiKey: malloryKey } = await registerAccount('mallory-corp');
+    const acmeAccount = await accountsRepo.save(accountsRepo.create({ orgName: 'acme', apiKeyHash: randomBytes(32).toString('hex') }));
+    await seedSubmissionForAccount(acmeAccount.id, 'acme/widgets', { score: 15, level: { index: 0, name: 'Unharnessed' } });
+    await seedSubmissionForAccount(acmeAccount.id, 'acme/secret', { score: 95, level: { index: 4, name: 'Self-correcting' } }, { visibility: 'private' });
+
+    const unauthenticatedRes = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(200);
+    const nonOwnerRes = await request(app.getHttpServer())
+      .get('/orgs/acme/rollup')
+      .set('Authorization', `Bearer ${malloryKey}`)
+      .expect(200);
+
+    // Direct full-body comparison (not spot-checking individual fields) -- proves the
+    // non-owning-but-validly-authenticated caller gets byte-identical output to an unauthenticated
+    // caller, with no partial leak (e.g. a correct repoCount but a wrong levelCounts) possible.
+    expect(nonOwnerRes.body).toEqual(unauthenticatedRes.body);
+    expect(nonOwnerRes.body.repoCount).toBe(1);
+    expect(nonOwnerRes.body.averageScorePercent).toBe(15);
+  });
+
+  it('a malformed Authorization header degrades to unauthenticated, never 401/500, for this read endpoint', async () => {
+    await seedSubmission('acme/widgets', { score: 15 });
+
+    const res = await request(app.getHttpServer())
+      .get('/orgs/acme/rollup')
+      .set('Authorization', 'not-a-bearer-token')
+      .expect(200);
+
+    expect(res.body.repoCount).toBe(1);
   });
 
   it('rejects an :org param containing a control character with 400, not a masked 500 from Postgres', async () => {
