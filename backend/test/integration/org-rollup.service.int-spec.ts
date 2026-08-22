@@ -201,6 +201,50 @@ describe('OrgRollupService.getRollup', () => {
     expect(rollup.levelCounts).toMatchObject({ Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 0 });
   });
 
+  it("includes the owning account's own private repo when requestingAccountId matches", async () => {
+    const account = await createAccount('acme');
+    await seedSubmission(account.id, 'acme/widgets', { score: '15', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/secret', { score: '95', level: { index: 4, name: 'Self-correcting' }, visibility: 'private' });
+
+    const rollup = await orgRollupService.getRollup('acme', account.id);
+
+    expect(rollup.repoCount).toBe(2);
+    expect(rollup.averageScorePercent).toBe(55);
+    expect(rollup.averageLevelIndex).toBe(2);
+    expect(rollup.levelCounts).toMatchObject({ Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 });
+  });
+
+  it('NEVER includes a private repo when requestingAccountId belongs to a DIFFERENT account, even for the correct org string', async () => {
+    const owner = await createAccount('acme');
+    const attacker = await createAccount('mallory-corp');
+    await seedSubmission(owner.id, 'acme/secret', { score: '95', visibility: 'private' });
+
+    // Simulates a caller who is authenticated as SOME account but passes 'acme' as the org --
+    // the controller (Task 1.1/2.2) would never construct this call in practice (it only ever
+    // passes attacker.id when req.account.orgName === 'acme', which mallory-corp's account never
+    // satisfies), but the SERVICE-level predicate itself must independently reject this too, as a
+    // defense-in-depth property, not solely relying on the controller's own check being correct.
+    const rollup = await orgRollupService.getRollup('acme', attacker.id);
+
+    expect(rollup.repoCount).toBe(0);
+    expect(rollup.levelCounts).toMatchObject({ Unharnessed: 0, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 0 });
+  });
+
+  it('a different account requesting its OWN org still never sees ANOTHER org\'s private repo, even when both orgs and both accounts are real', async () => {
+    const owner = await createAccount('acme');
+    const attacker = await createAccount('mallory-corp');
+    await seedSubmission(owner.id, 'acme/widgets', { score: '15', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(owner.id, 'acme/secret', { score: '95', level: { index: 4, name: 'Self-correcting' }, visibility: 'private' });
+    await seedSubmission(attacker.id, 'mallory-corp/public-thing', { score: '30', level: { index: 1, name: 'Documented' }, visibility: 'public' });
+
+    // Attacker queries acme's rollup while authenticated as themselves (their own valid account id)
+    // -- must see exactly the same as an unauthenticated caller (only the public repo).
+    const rollup = await orgRollupService.getRollup('acme', attacker.id);
+
+    expect(rollup.repoCount).toBe(1);
+    expect(rollup.averageScorePercent).toBe(15);
+  });
+
   it('keeps averageLevelIndex\'s denominator equal to repoCount even when a row\'s level jsonb is missing "index" (defensive-only: not reachable via the current DTO)', async () => {
     const account = await createAccount('acme');
     await seedSubmission(account.id, 'acme/widgets', { score: '50', level: { index: 2, name: 'Guided' }, visibility: 'public' });
