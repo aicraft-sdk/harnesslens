@@ -105,12 +105,38 @@ describe('GET /orgs/:org/rollup', () => {
   });
 
   it('returns 404 for an org that has never been seen', async () => {
-    await request(app.getHttpServer()).get('/orgs/never-seen/rollup').expect(404);
+    const res = await request(app.getHttpServer()).get('/orgs/never-seen/rollup').expect(404);
+    expect(res.body).toEqual({ message: 'Not Found', statusCode: 404 });
   });
 
   it("returns 404 for an org whose only repo is private, unauthenticated", async () => {
     await seedSubmission('acme/secret', { score: 50 }, { visibility: 'private' });
-    await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(404);
+    const res = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(404);
+    expect(res.body).toEqual({ message: 'Not Found', statusCode: 404 });
+  });
+
+  it('returns 404 for an org whose account exists but has zero repos', async () => {
+    await accountsRepo.save(accountsRepo.create({ orgName: 'acme', apiKeyHash: randomBytes(32).toString('hex') }));
+    const res = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(404);
+    expect(res.body).toEqual({ message: 'Not Found', statusCode: 404 });
+  });
+
+  it('produces byte-identical 404 bodies across all 3 documented empty-org-state cases', async () => {
+    // Case A: never-seen org (no account row at all).
+    const neverSeenRes = await request(app.getHttpServer()).get('/orgs/never-seen/rollup').expect(404);
+
+    // Case B: account exists, zero repos.
+    await accountsRepo.save(accountsRepo.create({ orgName: 'acme', apiKeyHash: randomBytes(32).toString('hex') }));
+    const zeroReposRes = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(404);
+
+    // Case C: account exists, only-private-repo, unauthenticated.
+    await seedSubmission('other-org/secret', { score: 50 }, { visibility: 'private' });
+    const privateOnlyRes = await request(app.getHttpServer()).get('/orgs/other-org/rollup').expect(404);
+
+    expect(zeroReposRes.status).toBe(neverSeenRes.status);
+    expect(zeroReposRes.body).toEqual(neverSeenRes.body);
+    expect(privateOnlyRes.status).toBe(neverSeenRes.status);
+    expect(privateOnlyRes.body).toEqual(neverSeenRes.body);
   });
 
   it('excludes a private repo from an unauthenticated org rollup that also has public repos', async () => {
@@ -121,5 +147,23 @@ describe('GET /orgs/:org/rollup', () => {
 
     expect(res.body.repoCount).toBe(1);
     expect(res.body.averageScorePercent).toBe(15);
+  });
+
+  it('rejects an :org param containing a control character with 400, not a masked 500 from Postgres', async () => {
+    const res = await request(app.getHttpServer()).get('/orgs/a%00b/rollup').expect(400);
+    expect(res.body).toMatchObject({ statusCode: 400 });
+  });
+
+  // NestJS's route matcher never invokes a ":org" param on an empty path segment -- the request
+  // falls through to the platform-level catch-all 404 before OrgsController.getRollup runs at
+  // all. That produces a genuinely different (but still honest, never masked) 404 body than the
+  // controller's own deliberate NotFoundException() shape asserted above. This test documents
+  // that gap as intentional, current behavior so it can't silently regress -- see Phase 1 review
+  // finding #1. Judged too risky to "fix" via a route regex/alias: a permissive :org pattern
+  // (e.g. `:org(.*)`) would also start matching multi-segment paths like /orgs/a/b/rollup that
+  // don't match today, which is a routing behavior change out of scope for this remediation.
+  it('GET /orgs//rollup (empty org segment) never reaches the controller -- returns Nest\'s platform-level 404, not the controller\'s NotFoundException() shape', async () => {
+    const res = await request(app.getHttpServer()).get('/orgs//rollup').expect(404);
+    expect(res.body).toEqual({ message: 'Cannot GET /orgs//rollup', error: 'Not Found', statusCode: 404 });
   });
 });
