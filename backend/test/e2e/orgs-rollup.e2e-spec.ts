@@ -236,6 +236,24 @@ describe('GET /orgs/:org/rollup', () => {
     expect(res.body.repoCount).toBe(1);
   });
 
+  it('a syntactically valid Bearer token that matches no account degrades to unauthenticated, never 401/500', async () => {
+    // Unlike the "malformed header" test above (no `Bearer ` prefix at all -- hits the guard's
+    // trivial early-return), this exercises the guard's real crypto + DB-lookup path: a
+    // `Bearer `-prefixed token gets sha256-hashed and looked up via
+    // `accountsRepo.findOneBy({ apiKeyHash })`, which returns null here since no account was ever
+    // registered with this token. That must still degrade to unauthenticated, not reject.
+    await seedSubmission('acme/widgets', { score: 15 });
+
+    const unauthenticatedRes = await request(app.getHttpServer()).get('/orgs/acme/rollup').expect(200);
+    const unknownKeyRes = await request(app.getHttpServer())
+      .get('/orgs/acme/rollup')
+      .set('Authorization', 'Bearer some-random-token-that-matches-no-account')
+      .expect(200);
+
+    expect(unknownKeyRes.body).toEqual(unauthenticatedRes.body);
+    expect(unknownKeyRes.body.repoCount).toBe(1);
+  });
+
   it('rejects an :org param containing a control character with 400, not a masked 500 from Postgres', async () => {
     const res = await request(app.getHttpServer()).get('/orgs/a%00b/rollup').expect(400);
     expect(res.body).toMatchObject({ statusCode: 400 });
