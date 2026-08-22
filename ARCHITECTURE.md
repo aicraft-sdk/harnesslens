@@ -194,6 +194,24 @@ note below for the one exception now under construction):
   decision record.
 - How this relates to the existing `runMultiRepoAudit` rollup, which already aggregates
   fleet-wide scores but has no public/external-facing surface today.
+  **Status (2026-08-22): built.** A design
+  (`docs/plans/2026-08-21-multi-repo-public-surface-design.md`) and execution plan
+  (`docs/plans/2026-08-21-multi-repo-public-surface-plan.md`) were approved and built: a new
+  `GET /orgs/:org/rollup` read endpoint, backed by a structurally separate `backend/src/orgs/`
+  module (`OrgRollupService`, `OrgsController`, `OrgsModule`) that reuses the existing
+  `Account`/`Repo`/`Submission` entities (no migration) and the existing `OptionalApiKeyGuard` +
+  indistinguishable-404 visibility pattern. `src/multi-repo.ts` and `runMultiRepoAudit` have zero
+  functional changes — the relationship stays conceptual parity (same
+  `repoCount`/`averageScorePercent`/`averageLevelIndex`/`levelCounts` field names, proven
+  byte-identical for those four fields by a golden-file parity test against
+  `src/multi-repo.spec.ts`'s own golden test), never code sharing or a runtime dependency; the two
+  features intentionally keep running on different, separately-owned data sources (local
+  filesystem scan vs. durable backend submissions). The one non-obvious decision worth surfacing
+  here: the endpoint returns an argument-less 404, identical in shape, for three distinct
+  cases — an org never seen, an org with zero visible repos, and an org whose only repos are
+  private and unowned by the caller — generalizing the existing per-repo indistinguishable-404
+  rule to the org level rather than inventing a new empty-state convention. See
+  `backend/README.md`'s "Org rollup endpoint" section for the full request/response contract.
 - **A real detection gap found while prototyping a self-audit badge for craftflow itself**:
   running this package's own CLI against `tools/craftflow-plugin` (a Claude Code plugin bundle
   — `plugins/<name>/skills/`, `plugins/<name>/agents/`, etc.) scored `L0 Unharnessed, 15%`, even
