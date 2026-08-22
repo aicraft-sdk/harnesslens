@@ -17,6 +17,15 @@ function checkById(id: string) {
 
 describe('core hook checks', () => {
   describe('HKS-01 — plugin-manifest-anchored hooks configuration', () => {
+    // Fixture-content dependency: this "HKS-02 still fails" regression signal is load-bearing on
+    // test/fixtures/plugin-manifest-as-root/hooks.json keeping its camelCase `preToolUse` event
+    // key (`{"version":1,"hooks":{"preToolUse":[]}}`). This same fixture file is also read by
+    // plugin-manifest.spec.ts and collectors.spec.ts (path-only assertions there, not
+    // content-sensitive). If a future change edits this fixture's content — e.g. for unrelated
+    // HKS-03/04 coverage — and happens to switch `preToolUse` to PascalCase (`PreToolUse`), this
+    // "still fails" assertion would silently flip to passing, misleadingly signaling a real fix
+    // landed. Keep the camelCase key, or update this comment + assertion together if the schema
+    // classification (src/harness/hooks.ts's CLAUDE_KNOWN_EVENTS) is intentionally fixed later.
     it('HKS-01 passes but HKS-02 still fails for the plugin hooks.json event-key schema (documented limitation, see design doc Known follow-ups #1)', () => {
       const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-as-root'));
       expect(checkById('HKS-01').run(ctx).passed).toBe(true);

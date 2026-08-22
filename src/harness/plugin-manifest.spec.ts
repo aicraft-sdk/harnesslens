@@ -53,6 +53,17 @@ describe('collectClaudeCodePluginArtifacts', () => {
     expect(skills[0]!.toolId).toBe('claude-code-plugin');
   });
 
+  it('finds subagents anchored under a root-level plugin.json (scan root IS the plugin)', () => {
+    // Closes a coverage gap: 'subagents' was previously only exercised against the nested
+    // fixture (root !== ''); this proves joinAnchor(root, 'agents/') also works when root === ''
+    // (i.e. no leading anchor-prefix segment in the returned path).
+    const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-as-root'));
+    const agents = collectClaudeCodePluginArtifacts(ctx, 'subagents');
+    expect(agents).toEqual([
+      { path: 'agents/example-agent.md', toolId: 'claude-code-plugin', kind: 'subagents' },
+    ]);
+  });
+
   it('finds subagents anchored under a nested plugin.json', () => {
     const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-nested'));
     const agents = collectClaudeCodePluginArtifacts(ctx, 'subagents');
