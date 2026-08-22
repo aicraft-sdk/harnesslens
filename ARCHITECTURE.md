@@ -241,7 +241,19 @@ note below for the one exception now under construction):
   honestly-reported side effect of widening the hook-config candidate pool, not a defect in the
   `SKL-01`/`AGT-01`/`HKS-01` gates this plan targeted (all three remain PASS as designed); it is
   a candidate follow-up if a repo's `hooks` dimension score at monorepo scan scope matters more
-  than the boolean gates. Two follow-ups were deliberately deferred rather than fixed here, per
+  than the boolean gates. The same "most declared events wins" tie-break also affects `HKS-01`'s
+  evidence attribution in the flagship `tools/craftflow-plugin`-as-`--root` scan itself: the
+  passing `HKS-01` evidence path above is `plugins/cc10x/hooks/hooks.json` (a bundled, vendored
+  reference copy of a different plugin), not craftflow's own `plugins/craftflow/hooks.json` — both
+  parse successfully so the boolean gate is unaffected, but the check credits the wrong plugin's
+  file. The specific score deltas cited above also depend on this developer's local working
+  tree — `tools/craftflow-plugin` bundles gitignored, untracked reference copies of other plugins
+  under a path this anchor-based collector (unlike `PATH_SPECS`'s dot-prefixed-only matching) is
+  the first in this codebase to reach into, and the monorepo scan additionally picks up nested
+  `.claude/worktrees/*` checkout copies; a fresh `ai-craft` clone without that local content would
+  not reproduce these exact numbers, though the underlying tie-break mechanism generalizes to any
+  repo with multiple discoverable `.claude-plugin/plugin.json` anchors.
+  Two follow-ups were deliberately deferred rather than fixed here, per
   the plan's explicit scope: `HKS-02..04`'s event-name classification does not yet recognize a
   plugin-anchored config's event schema, and `HKS-05`'s hook-command path resolution stays
   scan-root-relative rather than anchor-relative, so a nested plugin's
