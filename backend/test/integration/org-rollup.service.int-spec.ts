@@ -34,7 +34,7 @@ describe('OrgRollupService.getRollup', () => {
     accountsRepo = ds.getRepository(Account);
     reposRepo = ds.getRepository(Repo);
     submissionsRepo = ds.getRepository(Submission);
-    orgRollupService = new OrgRollupService(accountsRepo, reposRepo, submissionsRepo);
+    orgRollupService = new OrgRollupService(submissionsRepo);
   }, 60_000);
 
   afterAll(async () => {
@@ -55,7 +55,10 @@ describe('OrgRollupService.getRollup', () => {
     repoId: string,
     overrides: {
       score?: string;
-      level?: { index: number; name: string };
+      // `index` is optional here (unlike the real, DTO-enforced shape) specifically so tests can
+      // simulate a malformed `level` jsonb value (e.g. via a future migration/backfill/direct-seed
+      // path) that the DTO itself would never allow -- see the "malformed level" test below.
+      level?: { index?: number; name: string };
       visibility?: 'public' | 'private';
       scannedAt?: string;
     } = {},
@@ -143,5 +146,75 @@ describe('OrgRollupService.getRollup', () => {
     expect(rollup.averageScorePercent).toBe(55);
     expect(rollup.averageLevelIndex).toBe(2);
     expect(rollup.levelCounts).toMatchObject({ Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 });
+  });
+
+  it('correctly represents a repo whose level.name is the string "__proto__" -- never a silent drop', async () => {
+    const account = await createAccount('acme');
+    await seedSubmission(account.id, 'acme/widgets', { score: '15', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/dunder', { score: '50', level: { index: 2, name: '__proto__' }, visibility: 'public' });
+
+    const rollup = await orgRollupService.getRollup('acme', null);
+
+    expect(rollup.repoCount).toBe(2);
+    // `hasOwnProperty` (not bracket access) rules out the case where the string silently landed
+    // on the object's actual prototype instead of becoming a real own key.
+    expect(Object.prototype.hasOwnProperty.call(rollup.levelCounts, '__proto__')).toBe(true);
+    expect(rollup.levelCounts['__proto__']).toBe(1);
+    const sumOfLevelCounts = Object.values(rollup.levelCounts).reduce((a, b) => a + b, 0);
+    expect(sumOfLevelCounts).toBe(rollup.repoCount);
+  });
+
+  it('rounds averageScorePercent/averageLevelIndex identically to computeRollup\'s Math.round(n*100)/100 formula for a genuine non-integer, rounding-boundary case', async () => {
+    const account = await createAccount('acme');
+    // Sum of scores (266.66) / 4 repos = 66.665 exactly -- multiplying by 100 lands the value at
+    // (or a hair past, due to float64 representation) the x.xx5 rounding boundary that
+    // Math.round(n*100)/100 must resolve consistently.
+    await seedSubmission(account.id, 'acme/repo-a', { score: '66.66', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/repo-b', { score: '66.66', level: { index: 1, name: 'Documented' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/repo-c', { score: '66.66', level: { index: 2, name: 'Guided' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/repo-d', { score: '66.68', level: { index: 4, name: 'Self-correcting' }, visibility: 'public' });
+
+    const rollup = await orgRollupService.getRollup('acme', null);
+
+    // Independently computed (not read from the implementation) using the same documented
+    // rounding formula (Durable Decision 3: `Math.round(x * 100) / 100`), applied to the exact
+    // arithmetic averages: 266.66/4 = 66.665, (0+1+2+4)/4 = 1.75.
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    expect(rollup.repoCount).toBe(4);
+    expect(rollup.averageScorePercent).toBe(round2(266.66 / 4));
+    expect(rollup.averageScorePercent).toBe(66.67);
+    expect(rollup.averageLevelIndex).toBe(round2((0 + 1 + 2 + 4) / 4));
+    expect(rollup.averageLevelIndex).toBe(1.75);
+  });
+
+  it('excludes a second org\'s public repo from the first org\'s rollup (cross-org isolation)', async () => {
+    const acme = await createAccount('acme');
+    const otherOrg = await createAccount('other-org');
+    await seedSubmission(acme.id, 'acme/widgets', { score: '15', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(otherOrg.id, 'other-org/rival', { score: '95', level: { index: 4, name: 'Self-correcting' }, visibility: 'public' });
+
+    const rollup = await orgRollupService.getRollup('acme', null);
+
+    expect(rollup.repoCount).toBe(1);
+    expect(rollup.averageScorePercent).toBe(15);
+    expect(rollup.averageLevelIndex).toBe(0);
+    expect(rollup.levelCounts).toMatchObject({ Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 0 });
+  });
+
+  it('keeps averageLevelIndex\'s denominator equal to repoCount even when a row\'s level jsonb is missing "index" (defensive-only: not reachable via the current DTO)', async () => {
+    const account = await createAccount('acme');
+    await seedSubmission(account.id, 'acme/widgets', { score: '50', level: { index: 2, name: 'Guided' }, visibility: 'public' });
+    // Simulates a malformed `level` shape (missing `index`) that a future migration/backfill/
+    // direct-seed path could introduce -- `CreateSubmissionDto`'s `LevelDto.index` is
+    // `@IsNumber()`-required today, so this is not reachable via `POST /submissions`.
+    await seedSubmission(account.id, 'acme/malformed', { score: '50', level: { name: 'NoIndex' }, visibility: 'public' });
+
+    const rollup = await orgRollupService.getRollup('acme', null);
+
+    expect(rollup.repoCount).toBe(2);
+    // If Postgres's AVG() silently excluded the NULL-index row (its default null-exclusion
+    // behavior), the average would be 2/1 = 2, not 2/2 = 1 -- this assertion is what would fail
+    // without the guard.
+    expect(rollup.averageLevelIndex).toBe(1);
   });
 });

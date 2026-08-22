@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { Account } from '../accounts/entities/account.entity';
-import { Repo } from '../repos/entities/repo.entity';
 import { Submission } from '../submissions/entities/submission.entity';
 
 export interface OrgRollup {
@@ -51,11 +49,7 @@ const LATEST_CTE = `
 
 @Injectable()
 export class OrgRollupService {
-  constructor(
-    @InjectRepository(Account) private readonly accountsRepo: Repository<Account>,
-    @InjectRepository(Repo) private readonly reposRepo: Repository<Repo>,
-    @InjectRepository(Submission) private readonly submissionsRepo: Repository<Submission>,
-  ) {}
+  constructor(@InjectRepository(Submission) private readonly submissionsRepo: Repository<Submission>) {}
 
   /**
    * Aggregates `org`'s currently-visible-to-the-caller repos' latest submissions into an
@@ -70,7 +64,12 @@ export class OrgRollupService {
       SELECT
         COUNT(*)::int AS "repoCount",
         COALESCE(AVG(score), 0) AS "avgScore",
-        COALESCE(AVG((level->>'index')::numeric), 0) AS "avgLevelIndex"
+        -- COALESCE(..., 0) is INSIDE avg(), not just wrapping the whole AVG: Postgres's AVG()
+        -- silently excludes NULL inputs from both its sum AND its denominator, which would let
+        -- this average's implicit denominator drift below "repoCount" if a row's level jsonb
+        -- ever lacked an "index" key (not reachable via the current DTO, but defended here so a
+        -- future migration/backfill/direct-seed path can't silently reintroduce the divergence).
+        COALESCE(AVG(COALESCE((level->>'index')::numeric, 0)), 0) AS "avgLevelIndex"
       FROM latest`,
       [org, requestingAccountId],
     );
@@ -85,9 +84,19 @@ export class OrgRollupService {
       [org, requestingAccountId],
     );
 
-    const levelCounts: Record<string, number> = {};
-    for (const name of ORG_ROLLUP_LEVEL_NAMES) levelCounts[name] = 0;
-    for (const row of levelCountRows) levelCounts[row.levelName] = Number(row.count);
+    // Built via a Map (not a plain-object-literal with dynamic bracket assignment) because
+    // `level.name` is caller-controlled (see CreateSubmissionDto's LevelDto -- no dangerous-key
+    // guard, unlike dimensions[].id/checks[].id). Assigning to a plain object's "__proto__" key
+    // via bracket notation is a silent no-op in JS (it hits Object.prototype's __proto__ setter
+    // instead of creating an own property), which would make that repo vanish from levelCounts
+    // while still counting toward repoCount/averages. A Map has no such special key.
+    const levelCountsByName = new Map<string, number>();
+    for (const name of ORG_ROLLUP_LEVEL_NAMES) levelCountsByName.set(name, 0);
+    for (const row of levelCountRows) levelCountsByName.set(row.levelName, Number(row.count));
+    // Object.fromEntries defines real own data properties (CreateDataPropertyOrThrow semantics),
+    // not property-assignment via bracket notation -- so a "__proto__" entry becomes a normal own
+    // key here too, safely, unlike the plain-object-literal approach this replaces.
+    const levelCounts: Record<string, number> = Object.fromEntries(levelCountsByName);
 
     return {
       org,
