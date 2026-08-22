@@ -1,9 +1,13 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createScanContext } from '../../scan.js';
 import { hookChecks } from './hooks.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURES_ROOT = path.resolve(__dirname, '../../../test/fixtures');
 
 function checkById(id: string) {
   const check = hookChecks.find((c) => c.id === id);
@@ -12,6 +16,14 @@ function checkById(id: string) {
 }
 
 describe('core hook checks', () => {
+  describe('HKS-01 — plugin-manifest-anchored hooks configuration', () => {
+    it('HKS-01 passes but HKS-02 still fails for the plugin hooks.json event-key schema (documented limitation, see design doc Known follow-ups #1)', () => {
+      const ctx = createScanContext(path.join(FIXTURES_ROOT, 'plugin-manifest-as-root'));
+      expect(checkById('HKS-01').run(ctx).passed).toBe(true);
+      expect(checkById('HKS-02').run(ctx).passed).toBe(false);
+    });
+  });
+
   describe('HKS-06 — explicit tool-permission scope declared', () => {
     let dir: string;
 
