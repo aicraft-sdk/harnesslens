@@ -11,6 +11,7 @@ export type ToolId =
   | 'continue'
   | 'copilot'
   | 'claude-code'
+  | 'claude-code-plugin'
   | 'codex'
   | 'opencode'
   | 'antigravity'
@@ -26,6 +27,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   continue: 'Continue',
   copilot: 'GitHub Copilot',
   'claude-code': 'Claude Code',
+  'claude-code-plugin': 'Claude Code Plugin',
   codex: 'Codex',
   opencode: 'OpenCode',
   antigravity: 'Antigravity',

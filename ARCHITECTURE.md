@@ -203,8 +203,62 @@ note below for the one exception now under construction):
   Before a plugin-shaped repo like this one could accurately appear on a badge or the
   leaderboard, it needs either a "plugin-shaped repo" detection mode or a configurable
   path-root remap — submitting one as-is would actively mislead (a low score sitting next to
-  prose describing a mature toolset). No fix attempted here; flagging so the future PLAN scopes
-  it explicitly rather than rediscovering it.
+  prose describing a mature toolset).
+  **Status (2026-08-21): shipped.** A design
+  (`docs/plans/2026-08-21-plugin-shaped-repo-detection-design.md`) and execution plan
+  (`docs/plans/2026-08-21-plugin-shaped-repo-detection-plan.md`) were approved and built end to
+  end: a new, standalone `src/harness/plugin-manifest.ts` module that discovers
+  `.claude-plugin/plugin.json` anchors anywhere in the scanned tree (not just this monorepo's own
+  `tools/<x>/plugins/<y>/` convention) via plain string prefix/suffix matching — deliberately
+  never interpolating a discovered anchor path into a dynamic `RegExp`, since anchor directory
+  names are untrusted and may contain regex metacharacters. Its `skills`/`subagents`/`hooks`
+  artifacts are merged, additively and deduped, into `collectSkills`/`collectSubagents`/
+  `collectHookConfigs`/`detectHarnesses` (`src/harness/collectors.ts`), and
+  `readNormalizedHooks` (`src/harness/hooks.ts`) was taught to normalize the new
+  `claude-code-plugin` `toolId` via the existing `normalizeClaude` parser, tagged under a new
+  `claude-code-plugin` `ToolId`. `AIC-01..03` (`src/packs/ai-craft/plugin-detection.ts`) were
+  deliberately left unmodified — they remain the correct, separate signal for this monorepo's own
+  narrower `tools/<x>/plugins/<y>/` convention, in a different dimension (`company`), and
+  regression-proof (`src/parity.spec.ts`, `src/packs/ai-craft/plugin-detection.spec.ts`) confirms
+  neither their assertions nor the 5 existing fixture levels moved.
+  Live-captured evidence (`node dist/cli.js --root <path> --json`, 2026-08-21):
+  scanning `tools/craftflow-plugin` directly as `--root` went from `SKL-01`/`AGT-01`/`HKS-01`
+  all FAIL at `L1 Documented, 45/158 (28%)` to all three PASS at `L1 Documented, 69/158 (44%)`
+  (`skills` dimension 17/17, 100%; `hooks` dimension 10/17, 59%) — `SKL-01` now finds 90 skills,
+  `AGT-01` 27 subagents, and `HKS-01` a valid anchored hooks config, all tagged
+  `claude-code-plugin`. Scanning the containing `ai-craft` monorepo as `--root` — where
+  `SKL-01`/`AGT-01`/`HKS-01` already passed before this change, for reasons unrelated to the
+  plugin bundle — went from `L4 Self-correcting, 138/158 (87%)` to `L4 Self-correcting, 136/158
+  (86%)`: the three booleans stayed PASS and `skills` stayed saturated at 17/17 (100%) as
+  expected, but `hooks` moved from 15/17 (88%) to 13/17 (76%), a real, non-trivial 2-point
+  regression at that scan scope, not the near-zero delta originally expected. Root cause:
+  `readNormalizedHooks`'s pre-existing "most declared events wins" tie-break, when handed a
+  larger candidate pool that now also includes other nested plugins' anchored hook configs
+  discovered by the same anchor scan (e.g. a sibling `cc10x` plugin's `hooks/hooks.json`, which
+  declares more event names than whichever config previously won), can pick a worse-fitting
+  winner — one that fails `HKS-02` (non-standard event-name schema) and `HKS-05` (anchor-relative
+  script-path resolution) where the prior winner apparently passed both. This is a genuine,
+  honestly-reported side effect of widening the hook-config candidate pool, not a defect in the
+  `SKL-01`/`AGT-01`/`HKS-01` gates this plan targeted (all three remain PASS as designed); it is
+  a candidate follow-up if a repo's `hooks` dimension score at monorepo scan scope matters more
+  than the boolean gates. The same "most declared events wins" tie-break also affects `HKS-01`'s
+  evidence attribution in the flagship `tools/craftflow-plugin`-as-`--root` scan itself: the
+  passing `HKS-01` evidence path above is `plugins/cc10x/hooks/hooks.json` (a bundled, vendored
+  reference copy of a different plugin), not craftflow's own `plugins/craftflow/hooks.json` — both
+  parse successfully so the boolean gate is unaffected, but the check credits the wrong plugin's
+  file. The specific score deltas cited above also depend on this developer's local working
+  tree — `tools/craftflow-plugin` bundles gitignored, untracked reference copies of other plugins
+  under a path this anchor-based collector (unlike `PATH_SPECS`'s dot-prefixed-only matching) is
+  the first in this codebase to reach into, and the monorepo scan additionally picks up nested
+  `.claude/worktrees/*` checkout copies; a fresh `ai-craft` clone without that local content would
+  not reproduce these exact numbers, though the underlying tie-break mechanism generalizes to any
+  repo with multiple discoverable `.claude-plugin/plugin.json` anchors.
+  Two follow-ups were deliberately deferred rather than fixed here, per
+  the plan's explicit scope: `HKS-02..04`'s event-name classification does not yet recognize a
+  plugin-anchored config's event schema, and `HKS-05`'s hook-command path resolution stays
+  scan-root-relative rather than anchor-relative, so a nested plugin's
+  `${CLAUDE_PLUGIN_ROOT}`-relative script references still resolve incorrectly. v1 covers exactly
+  three artifact kinds (skills, subagents, hooks) — no `commands`/`mcp` kind was added.
 
 Capturing the still-open ideas here so they aren't lost — not a commitment to build them.
 

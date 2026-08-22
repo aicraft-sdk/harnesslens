@@ -162,7 +162,9 @@ export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
     if (content === null) continue;
     let normalized: NormalizedHooks | null = null;
     if (artifact.toolId === 'cursor') normalized = normalizeCursor(artifact.path, content);
-    if (artifact.toolId === 'claude-code') normalized = normalizeClaude(artifact.path, content);
+    if (artifact.toolId === 'claude-code' || artifact.toolId === 'claude-code-plugin') {
+      normalized = normalizeClaude(artifact.path, content);
+    }
     if (normalized && (!best || normalized.events.length > best.events.length)) {
       best = normalized;
     }
