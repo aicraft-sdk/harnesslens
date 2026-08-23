@@ -244,6 +244,61 @@ signature/payload/publicKey unchanged.
 - **No endpoint to list an accreditor's own signing keys or issued accreditations** — mirrors the
   same missing list/discovery gap already documented for account-holder repos above.
 
+## Org rollup endpoint (`GET /orgs/:org/rollup`)
+
+Aggregates all of `:org`'s currently-visible-to-the-caller repos' latest submissions into one
+summary, conceptually mirroring `runMultiRepoAudit`'s `MultiRepoRollup` shape (`src/multi-repo.ts`,
+the `harnesslens` CLI) — reimplemented independently in Postgres
+(`backend/src/orgs/org-rollup.service.ts`), not shared code (no npm workspace link exists between
+the CLI and this package).
+
+**Request:** `GET /orgs/:org/rollup`, optional `Authorization: Bearer <apiKey>` header (the same
+`OptionalApiKeyGuard` the Query API's other read endpoints use — a missing or malformed header
+degrades to unauthenticated, never 401/500). `:org` is rejected with 400 if it contains a control
+character or exceeds 256 characters — turns a client typo into a clean 400 instead of a masked
+Postgres encoding error.
+
+**Response (200):**
+
+```ts
+interface OrgRollup {
+  org: string;
+  repoCount: number;
+  averageScorePercent: number;
+  averageLevelIndex: number;
+  levelCounts: Record<string, number>;
+}
+```
+
+Only each repo's latest submission is counted (the same `ORDER BY ... scanned_at DESC,
+submitted_at DESC` tie-break `listPublicLatest` uses); `averageScorePercent` and
+`averageLevelIndex` are rounded to 2 decimal places.
+
+**Visibility:** unauthenticated and non-owning callers see only `org`'s public repos folded into
+the rollup. A caller authenticated via `Authorization: Bearer <apiKey>` whose account owns `org`
+(`req.account.orgName === org`) additionally sees that org's own private repos folded in —
+mirrors the private-tier read pattern described in "Trust-tier model" above. Enforced at two
+independent layers: the controller's `orgName === org` check, and the SQL query's own
+`r.account_id = $2` predicate — never by either layer alone.
+
+**Empty-org-state contract (404, argument-less, identical response shape across all three
+cases):**
+- an org that has never been seen (no `accounts` row for that org name)
+- an org that exists but has zero currently-visible repos (e.g. registered via `POST /accounts`
+  but never received a submission)
+- an org whose only repos are private, and the caller doesn't own it (unauthenticated, or
+  authenticated as a different account)
+
+These three cases are intentionally indistinguishable — the same rule the Query API already
+applies per-repo (`GET /repos/:org/:repo`), generalized to the org level. A 200 response only
+occurs when `repoCount >= 1`.
+
+**Known limitation:** this endpoint has no relationship to `harnesslens multi`/`runMultiRepoAudit`
+beyond conceptual field-name parity (`repoCount`, `averageScorePercent`, `averageLevelIndex`, and
+`levelCounts` are proven byte-identical for the same logical input by a golden-file parity test) —
+running `harnesslens multi` locally does not populate this endpoint; only real
+`POST /submissions` traffic does.
+
 ## Canonical payload contract
 
 Implemented client-side by the `harnesslens` CLI (`harnesslens keygen`/`submit --sign`/

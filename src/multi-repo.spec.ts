@@ -89,6 +89,27 @@ describe('runMultiRepoAudit — per-repo failure isolation', () => {
   });
 });
 
+describe('runMultiRepoAudit — golden values for backend org-rollup parity test (see backend/test/integration/org-rollup.service.int-spec.ts)', () => {
+  it('level-0 + level-4 fixture pair produces these exact numbers', async () => {
+    const result = await runMultiRepoAudit([
+      { id: 'repo-zero', path: LEVEL_0_FIXTURE },
+      { id: 'repo-four', path: LEVEL_4_FIXTURE },
+    ]);
+
+    expect(result.results[0]!.report!.score.percent).toBe(15);
+    expect(result.results[0]!.report!.level).toMatchObject({ index: 0, name: 'Unharnessed' });
+    expect(result.results[1]!.report!.score.percent).toBe(95);
+    expect(result.results[1]!.report!.level).toMatchObject({ index: 4, name: 'Self-correcting' });
+
+    expect(result.rollup).toMatchObject({
+      repoCount: 2,
+      averageScorePercent: 55,
+      averageLevelIndex: 2,
+      levelCounts: { Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 },
+    });
+  });
+});
+
 describe('loadRepoManifest', () => {
   let dir: string;
 

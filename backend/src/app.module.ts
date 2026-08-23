@@ -17,6 +17,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { SigningKeysModule } from './signing-keys/signing-keys.module';
 import { ReposModule } from './repos/repos.module';
 import { AccreditationModule } from './accreditation/accreditation.module';
+import { OrgsModule } from './orgs/orgs.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { AccreditationModule } from './accreditation/accreditation.module';
     SigningKeysModule,
     ReposModule,
     AccreditationModule,
+    OrgsModule,
   ],
   controllers: [HealthController],
 })
