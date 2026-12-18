@@ -107,11 +107,12 @@ describe('core hygiene checks', () => {
       // Build a deeply-nested-but-small JSON object (well past any reasonable
       // recursion depth cap, but tiny in byte size) to prove collectServerEntries
       // doesn't blow the call stack on pathological-but-valid input.
-      let nested: unknown = { command: 'npx', args: ['-y', '@example/mcp-server@1.0.0'] };
-      for (let i = 0; i < 5000; i++) {
-        nested = { wrapper: nested };
-      }
-      fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { deep: nested } }));
+      // Built as a string: JSON.stringify itself recurses and can overflow the
+      // stack on smaller-stack runtimes before the code under test ever runs.
+      const depth = 5000;
+      const leaf = JSON.stringify({ command: 'npx', args: ['-y', '@example/mcp-server@1.0.0'] });
+      const nested = '{"wrapper":'.repeat(depth) + leaf + '}'.repeat(depth);
+      fs.writeFileSync(path.join(dir, '.mcp.json'), `{"mcpServers":{"deep":${nested}}}`);
       const ctx = createScanContext(dir);
       expect(() => checkById('HYG-09').run(ctx)).not.toThrow();
       const outcome = checkById('HYG-09').run(ctx);

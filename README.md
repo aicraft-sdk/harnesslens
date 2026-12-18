@@ -9,13 +9,12 @@ GitHub Action, and a multi-repo runner for fleet-wide comparisons.
 
 ## Quickstart
 
-> This package is currently **private** under the `@ai-craft` npm org while it's being tested;
-> installing it requires npm auth as an org member (`npm login` with an account that has read
-> access to `@ai-craft`).
+> Not yet published to the public npm registry. Until the first public release, build it from
+> source: `npm ci && npm run build`, then run `node dist/cli.js`.
 
 ```bash
 # Install (as a devDependency, or run ad hoc via npx)
-pnpm add -D @ai-craft/harnesslens
+npm install -D @ai-craft/harnesslens
 
 # Audit the current directory
 npx @ai-craft/harnesslens

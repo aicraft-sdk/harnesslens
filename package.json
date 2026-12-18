@@ -2,6 +2,29 @@
   "name": "@ai-craft/harnesslens",
   "version": "0.0.2",
   "description": "Extensible AI-harness maturity scorer for auditing company repos",
+  "keywords": [
+    "ai",
+    "agents",
+    "ai-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "agents-md",
+    "mcp",
+    "developer-experience",
+    "maturity",
+    "audit",
+    "cli",
+    "github-action"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aicraft-sdk/harnesslens.git"
+  },
+  "homepage": "https://github.com/aicraft-sdk/harnesslens#readme",
+  "bugs": {
+    "url": "https://github.com/aicraft-sdk/harnesslens/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "module": "./index.js",
@@ -23,7 +46,7 @@
   },
   "license": "MIT",
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "dependencies": {},
   "devDependencies": {
