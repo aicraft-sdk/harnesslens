@@ -280,7 +280,7 @@ note below for the one exception now under construction):
 
 Capturing the still-open ideas here so they aren't lost — not a commitment to build them.
 
-## The two built-in packs
+## The built-in packs
 
 - **`core`** (`src/packs/core/`) — the 39 checks in this package's original core check
   catalog, organized one file per dimension-ish grouping (`context.ts`, `skills.ts`, `agents.ts`,
@@ -303,6 +303,14 @@ Capturing the still-open ideas here so they aren't lost — not a commitment to 
   its own `exit-gate` dimension — see the Decision RFC at
   `docs/plans/2026-08-11-agent-exit-gate-quality-dimensions-rfc.md`. Both `company` and
   `exit-gate` are additive to, never mixed into, `core`'s 6 dimensions.
+- **`shield`** (`src/packs/shield/`) — opt-in (`"packs": { "shield": true }`), not in the CLI
+  default. Five static checks (`SHD-01`-`SHD-05`) that detect adoption of SHIELD runtime policy
+  enforcement: a declared `SHIELD.md`, its compiled `shield.policy.json` in sync with it,
+  compilation validated in CI, MCP tool manifests attested, and the hash-chained audit log
+  wired in. Scored under its own `runtime-governance` dimension. harnesslens measures whether a
+  repo is *set up* for an agent; this pack reports whether the *runtime* layer that constrains
+  what the agent may do is in place too. Filesystem-only like every other pack: it never runs
+  the SHIELD compiler, so "in sync" means metadata match, not a recompile.
 
 ## Determinism/safety guarantees
 

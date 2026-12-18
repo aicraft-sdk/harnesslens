@@ -61,6 +61,7 @@ export { FRAMEWORK_MAPPINGS, FRAMEWORK_MAPPING_VERSION, getFrameworkMapping } fr
 export { ALL_CHECKS, corePack } from './packs/core/index.js';
 
 export { AI_CRAFT_CHECKS, aiCraftPack, COMPANY_DIMENSION } from './packs/ai-craft/index.js';
+export { SHIELD_CHECKS, SHIELD_DIMENSION, shieldPack } from './packs/shield/index.js';
 
 export type { RunAuditOptions } from './api.js';
 export { runAudit } from './api.js';

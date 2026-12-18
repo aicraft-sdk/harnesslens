@@ -17,6 +17,7 @@ import {
   type HarnessAuditConfig,
 } from './config.js';
 import { corePack } from './packs/core/index.js';
+import { shieldPack } from './packs/shield/index.js';
 import { composeRegistry, type CheckOverride } from './registry.js';
 import { createScanContext } from './scan.js';
 import { buildReportFromContext } from './score.js';
@@ -27,7 +28,7 @@ export interface RunAuditOptions {
   config?: HarnessAuditConfig;
 }
 
-const BUILTIN_PACKS: Record<string, CheckPack> = { core: corePack };
+const BUILTIN_PACKS: Record<string, CheckPack> = { core: corePack, shield: shieldPack };
 
 async function resolvePackEntry(key: string, value: boolean | string | CheckPack): Promise<CheckPack | null> {
   if (value === false) return null;
@@ -36,7 +37,7 @@ async function resolvePackEntry(key: string, value: boolean | string | CheckPack
     const builtin = BUILTIN_PACKS[key];
     if (!builtin) {
       throw new Error(
-        `runAudit: pack "${key}" is enabled with "true" but is not a built-in pack (only "core" is built in) — pass a module path or a CheckPack object instead.`,
+        `runAudit: pack "${key}" is enabled with "true" but is not a built-in pack (built in: ${Object.keys(BUILTIN_PACKS).join(', ')}) — pass a module path or a CheckPack object instead.`,
       );
     }
     return builtin;

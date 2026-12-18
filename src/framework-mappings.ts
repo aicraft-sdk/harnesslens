@@ -56,6 +56,10 @@ export const FRAMEWORK_MAPPINGS: Record<string, FrameworkMapping> = {
   // The exit-gate validates agent output still matches the intended goal
   // (ASI01) and is the last line of defense against a rogue agent (ASI10).
   'exit-gate': { nistFunctions: ['Measure', 'Manage'], owaspIds: ['ASI01', 'ASI10'] },
+  // Runtime policy enforcement (shield pack) governs which tools an agent may
+  // call (ASI02), attests MCP tool manifests against supply-chain tampering
+  // (ASI04), and routes risky actions to a human with an audit trail (ASI09).
+  'runtime-governance': { nistFunctions: ['Govern', 'Manage'], owaspIds: ['ASI02', 'ASI04', 'ASI09'] },
 };
 
 export function getFrameworkMapping(dimensionId: DimensionId): FrameworkMapping | undefined {

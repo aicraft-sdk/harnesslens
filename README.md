@@ -282,6 +282,29 @@ export default definePack({ id: 'my-company', checks: [hasRunbook] });
 Point this pack's module path at `.harnesslens.json`'s `packs["my-company"]` to compose it
 in alongside `core`/`ai-craft` (see [Config file](#config-file)).
 
+## Runtime governance: the `shield` pack
+
+harnesslens tells you whether a repo is **set up** for an AI agent. It can't tell you what the
+agent is **allowed to do** when it calls a tool; that is the job of a runtime policy layer such
+as SHIELD. The opt-in `shield` pack checks whether that layer is in place:
+
+| Check | What it looks for |
+|---|---|
+| `SHD-01` | A `SHIELD.md` (or `SHIELD.<name>.md`) at the root or in `policies/`, with `name` and `version` frontmatter |
+| `SHD-02` | A compiled `shield.policy.json` whose metadata matches the declared policy |
+| `SHD-03` | CI runs the SHIELD compiler, so a broken policy fails the build |
+| `SHD-04` | Every configured MCP server has an entry in `mcp-tool-attestations.json` |
+| `SHD-05` | The tamper-evident audit log is wired in (`@shieldhq/audit-log` or `SHIELD_AUDIT_HMAC_KEY`) |
+
+Enable it in `.harnesslens.json`:
+
+```json
+{ "packs": { "core": true, "shield": true } }
+```
+
+Results appear in a separate **Runtime Governance (SHIELD)** dimension, so they never change
+the 6 core dimension scores.
+
 ## GitHub Action usage
 
 ```yaml
