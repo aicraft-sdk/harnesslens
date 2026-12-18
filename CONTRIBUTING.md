@@ -69,14 +69,18 @@ authoring an external pack, add it to the relevant file under `src/packs/core/` 
 
 ## Releasing
 
-`npm run build` writes a self-contained package to `dist/` (including its own `package.json`,
-`LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES/`). Publish from there, never from the repo root:
+Releases are published to npm by `.github/workflows/publish.yml`:
 
-```bash
-npm ci && npm test        # pretest runs the build
-npm publish ./dist        # publishConfig.access is "public"
-```
+1. Bump `version` in `package.json` (`npm version X.Y.Z --no-git-tag-version`), move the
+   release notes in `CHANGELOG.md` under that version, and merge.
+2. Create a GitHub release with tag `vX.Y.Z` on the merge commit. Publishing the release runs
+   the workflow, which checks that the tag matches `package.json`, runs the tests, and publishes
+   `dist/` to npm with provenance.
 
-Before publishing, move the `Unreleased` notes in `CHANGELOG.md` under the new version, bump
-`version` in `package.json` (`npm version X.Y.Z --no-git-tag-version`), and tag the merge
-commit `vX.Y.Z` once the release PR is merged.
+To publish a tag that already exists, run the workflow by hand from the Actions tab and enter
+the tag. The workflow needs an `NPM_TOKEN` secret (an npm granular access token with read and
+write access to the `@ai-craft` scope) in the `npm` environment.
+
+`npm run build` writes a self-contained package to `dist/` (its own `package.json`, `LICENSE`,
+`NOTICE` and `THIRD_PARTY_LICENSES/`). If you ever publish by hand, publish from there, never
+from the repo root: `npm ci && npm test && npm publish ./dist`.
