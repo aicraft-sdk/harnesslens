@@ -66,10 +66,10 @@ describe('harnesslens CLI — default terminal output', () => {
     }
   });
 
-  it('errors with exit 1 and a message on stderr when .harness-audit.json is invalid JSON', async () => {
+  it('errors with exit 1 and a message on stderr when .harnesslens.json is invalid JSON', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harnesslens-cli-badconfig-'));
     try {
-      fs.writeFileSync(path.join(dir, '.harness-audit.json'), '{ not valid json');
+      fs.writeFileSync(path.join(dir, '.harnesslens.json'), '{ not valid json');
       const { io, stderrLines } = makeIO();
 
       const result = await main(['--root', dir], io);

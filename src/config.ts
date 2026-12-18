@@ -1,5 +1,5 @@
 /**
- * `.harness-audit.json` config file: parse + strict validation, plus
+ * `.harnesslens.json` config file (legacy name: `.harness-audit.json`): parse + strict validation, plus
  * resolution into the `ResolvedScanConfig` the scanner needs. Extends Phase
  * 1's `scan-config.ts` stub (which only carried `scopes`/`extraRoots`/`gate`)
  * with `packs`/`checks`/`dimensions`/`levels` — the pieces `registry.ts` and
@@ -16,7 +16,10 @@ import * as path from 'node:path';
 import type { CheckPack, DimensionInfo, LevelRequirementSpec } from './types.js';
 import { DEFAULT_SCAN_CONFIG, type ExtraRootEntry, type GateMode, type ResolvedScanConfig } from './scan-config.js';
 
-export const CONFIG_FILE_NAME = '.harness-audit.json';
+export const CONFIG_FILE_NAME = '.harnesslens.json';
+
+/** Pre-rename config file name; still loaded (with a deprecation warning) when it is the only one present. */
+export const LEGACY_CONFIG_FILE_NAME = '.harness-audit.json';
 
 export interface CheckOverrideEntry {
   enabled?: boolean;
@@ -187,10 +190,28 @@ export function validateHarnessAuditConfig(raw: unknown): HarnessAuditConfig {
   return raw as HarnessAuditConfig;
 }
 
-/** Load and validate `.harness-audit.json` from `root`; returns null when the file is absent. */
+/**
+ * Load and validate `.harnesslens.json` (or the legacy `.harness-audit.json`)
+ * from `root`; returns null when neither file is present. Having both is an
+ * error rather than a silent precedence rule, so a stale legacy file can't
+ * quietly shadow or be shadowed by the new one.
+ */
 export function loadHarnessAuditConfigFile(root: string): HarnessAuditConfig | null {
-  const filePath = path.join(root, CONFIG_FILE_NAME);
-  if (!fs.existsSync(filePath)) return null;
+  const currentPath = path.join(root, CONFIG_FILE_NAME);
+  const legacyPath = path.join(root, LEGACY_CONFIG_FILE_NAME);
+  const hasCurrent = fs.existsSync(currentPath);
+  const hasLegacy = fs.existsSync(legacyPath);
+  if (hasCurrent && hasLegacy) {
+    fail(`both ${CONFIG_FILE_NAME} and ${LEGACY_CONFIG_FILE_NAME} exist — keep only ${CONFIG_FILE_NAME}`);
+  }
+  if (!hasCurrent && !hasLegacy) return null;
+  if (hasLegacy) {
+    process.emitWarning(`${LEGACY_CONFIG_FILE_NAME} is deprecated; rename it to ${CONFIG_FILE_NAME}.`, {
+      type: 'DeprecationWarning',
+      code: 'HARNESSLENS_LEGACY_CONFIG',
+    });
+  }
+  const filePath = hasCurrent ? currentPath : legacyPath;
 
   const text = fs.readFileSync(filePath, 'utf8');
   let parsed: unknown;

@@ -108,7 +108,7 @@ export interface LevelInfo {
 
 /**
  * JSON-serializable maturity-ladder requirement, config-overridable via
- * `.harness-audit.json`'s `levels` key (validated in `config.ts`,
+ * `.harnesslens.json`'s `levels` key (validated in `config.ts`,
  * interpreted in `level-requirements.ts`). A level is reached when every
  * spec in its array is met (AND-combined) — same semantics as the ladder
  * this replaces.
@@ -154,7 +154,7 @@ export interface Report {
    * Crosswalk from each scored dimension id to NIST AI RMF functions + OWASP
    * Agentic AI Top 10 ids. `Partial` because `buildFrameworkMapping` (`score.ts`)
    * only populates keys `getFrameworkMapping` resolves — a custom pack's
-   * `extraDimensions` entry (or a config-driven `.harness-audit.json` "dimensions"
+   * `extraDimensions` entry (or a config-driven `.harnesslens.json` "dimensions"
    * entry, see `api.ts`) outside the built-in 8 has no entry here.
    */
   frameworkMapping: Partial<Record<DimensionId, FrameworkMapping>>;

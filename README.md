@@ -128,11 +128,11 @@ harnesslens itself asserts.
 When run with no explicit config, the CLI's own default composes the `core` pack (39 ported
 upstream checks) **and** the `ai-craft` company pack. Programmatic callers of `runAudit()`
 default to `core` only — see [Programmatic API](#programmatic-api) below. A
-`.harness-audit.json` file in the target repo overrides both defaults outright.
+`.harnesslens.json` file in the target repo overrides both defaults outright.
 
 ## Config file
 
-Drop a `.harness-audit.json` in the repo you're auditing to customize which packs/checks run,
+Drop a `.harnesslens.json` in the repo you're auditing to customize which packs/checks run,
 add custom dimensions, override the maturity ladder, or widen the scan beyond the repo itself:
 
 ```jsonc
@@ -185,9 +185,10 @@ add custom dimensions, override the maturity ladder, or widen the scan beyond th
 }
 ```
 
-Unknown top-level keys and malformed values fail validation with a specific error message
+The pre-rename name `.harness-audit.json` is still read, with a deprecation warning; having both
+files in one repo is an error. Unknown top-level keys and malformed values fail validation with a specific error message
 (see `src/config.ts`). To run the `ai-craft` company pack alongside `core`, either omit
-`.harness-audit.json` entirely (the CLI's own default enables both) or call `runAudit()`
+`.harnesslens.json` entirely (the CLI's own default enables both) or call `runAudit()`
 programmatically and pass the live `aiCraftPack` object in `config.packs` — see
 [Programmatic API](#programmatic-api).
 
@@ -211,7 +212,7 @@ const report = buildReportFromScanContext(ctx);
 console.log(renderTerminal(report));
 console.log(`L${report.level.index} · ${report.level.name} — ${report.score.percent}%`);
 
-// Higher-level: runAudit resolves config (.harness-audit.json or an explicit
+// Higher-level: runAudit resolves config (.harnesslens.json or an explicit
 // `config`), composes packs, scans, and scores in one call. Defaults to the
 // `core` pack only; add `ai-craft` explicitly for company checks.
 const auditReport = await runAudit({
@@ -254,7 +255,7 @@ dimensions, e.g. `ai-craft`'s `company` and `exit-gate` dimensions):
 
 A level is reached only when **every** requirement in its row is met; the walk stops at the
 first unmet level, and `report.level.nextLevelGaps` lists exactly which requirements are
-missing. The ladder is fully config-overridable via `.harness-audit.json`'s `levels` key (see
+missing. The ladder is fully config-overridable via `.harnesslens.json`'s `levels` key (see
 [Config file](#config-file)) — the interpreter lives in `src/level-requirements.ts`.
 
 ## Writing a custom check/pack
@@ -278,7 +279,7 @@ const hasRunbook = defineCheck({
 export default definePack({ id: 'my-company', checks: [hasRunbook] });
 ```
 
-Point this pack's module path at `.harness-audit.json`'s `packs["my-company"]` to compose it
+Point this pack's module path at `.harnesslens.json`'s `packs["my-company"]` to compose it
 in alongside `core`/`ai-craft` (see [Config file](#config-file)).
 
 ## GitHub Action usage

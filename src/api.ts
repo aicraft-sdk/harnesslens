@@ -3,7 +3,7 @@
  * directly. No CLI/`process.argv`/`console.log` concerns here; a future CLI
  * (Phase 4) wraps this.
  *
- * `runAudit` resolves config (explicit `config` param, or `.harness-audit.json`
+ * `runAudit` resolves config (explicit `config` param, or `.harnesslens.json`
  * loaded from `root`, or defaults = core pack only, matching Phase 1's exact
  * behavior when no config exists), composes the pack registry, scans `root`,
  * and produces a `Report`.
@@ -66,7 +66,7 @@ async function resolvePacks(config: HarnessAuditConfig): Promise<CheckPack[]> {
   return packs;
 }
 
-/** Build a full `Report` for `root`, resolving config from the explicit param, `.harness-audit.json`, or defaults. */
+/** Build a full `Report` for `root`, resolving config from the explicit param, `.harnesslens.json`, or defaults. */
 export async function runAudit(options: RunAuditOptions): Promise<Report> {
   const { root } = options;
   const config = options.config

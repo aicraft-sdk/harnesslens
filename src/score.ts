@@ -9,7 +9,7 @@
  *    parameter to `DEFAULT_REGISTRY` (core pack only, no overrides), so
  *    existing callers (and `parity.spec.ts`) are unaffected.
  *  - `ResolvedScanConfig`/`GateMode` come from `./scan-config.js` instead of
- *    upstream's `config.ts` (the full `.harness-audit.json` loader lives in
+ *    upstream's `config.ts` (the full `.harnesslens.json` loader lives in
  *    `./config.js`).
  *  - The maturity ladder now lives in `./level-requirements.js` as
  *    config-overridable `LevelRequirementSpec[][]` data (see

@@ -37,6 +37,7 @@ export { DEFAULT_SCAN_CONFIG } from './scan-config.js';
 export type { CheckOverrideEntry, HarnessAuditConfig } from './config.js';
 export {
   CONFIG_FILE_NAME,
+  LEGACY_CONFIG_FILE_NAME,
   loadHarnessAuditConfigFile,
   resolveScanConfig,
   validateHarnessAuditConfig,

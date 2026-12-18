@@ -43,7 +43,7 @@ renderTerminal / renderMarkdown / renderBadge (report)   src/report/*.ts
 
 `runAudit({ root, config })` (`src/api.ts`) is the single async entry point that wires this
 whole pipeline together: it resolves config (explicit `config` param, else
-`.harness-audit.json` in `root`, else defaults), resolves and composes packs, builds the
+`.harnesslens.json` in `root`, else defaults), resolves and composes packs, builds the
 `ScanContext`(s), and calls `buildReportFromContext`. The CLI (`src/cli.ts`) is a thin wrapper
 around `runAudit` plus the three renderers — no scoring logic lives in the CLI itself.
 
@@ -64,7 +64,7 @@ dimensions (e.g. the `ai-craft` pack's `company` dimension). `defineCheck`/`defi
 autocomplete when authoring a literal, matching the `defineConfig`-style helper convention
 used elsewhere.
 
-Config-driven composition (`.harness-audit.json`, validated and resolved in `src/config.ts`)
+Config-driven composition (`.harnesslens.json`, validated and resolved in `src/config.ts`)
 lets a target repo, without forking this package:
 
 - enable/disable a built-in pack, or point `packs.<id>` at a module path (dynamically

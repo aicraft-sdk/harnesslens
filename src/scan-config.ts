@@ -3,7 +3,7 @@
  *
  * Phase 1 only needs the *shape* of a resolved scan configuration so
  * `score.ts`/`types.ts`/`harness/global-paths.ts` compile against the
- * same contract. The `.harness-audit.json` file-driven config
+ * same contract. The `.harnesslens.json` file-driven config
  * loader (parse/validate/discover) is Phase 2 scope and intentionally not
  * ported here — `DEFAULT_SCAN_CONFIG` is the only config `buildReport` needs
  * for a single-repo, maturity-gated scan.
