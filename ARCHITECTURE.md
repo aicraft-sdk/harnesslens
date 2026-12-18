@@ -43,7 +43,7 @@ renderTerminal / renderMarkdown / renderBadge (report)   src/report/*.ts
 
 `runAudit({ root, config })` (`src/api.ts`) is the single async entry point that wires this
 whole pipeline together: it resolves config (explicit `config` param, else
-`.harness-audit.json` in `root`, else defaults), resolves and composes packs, builds the
+`.harnesslens.json` in `root`, else defaults), resolves and composes packs, builds the
 `ScanContext`(s), and calls `buildReportFromContext`. The CLI (`src/cli.ts`) is a thin wrapper
 around `runAudit` plus the three renderers — no scoring logic lives in the CLI itself.
 
@@ -64,7 +64,7 @@ dimensions (e.g. the `ai-craft` pack's `company` dimension). `defineCheck`/`defi
 autocomplete when authoring a literal, matching the `defineConfig`-style helper convention
 used elsewhere.
 
-Config-driven composition (`.harness-audit.json`, validated and resolved in `src/config.ts`)
+Config-driven composition (`.harnesslens.json`, validated and resolved in `src/config.ts`)
 lets a target repo, without forking this package:
 
 - enable/disable a built-in pack, or point `packs.<id>` at a module path (dynamically
@@ -280,7 +280,7 @@ note below for the one exception now under construction):
 
 Capturing the still-open ideas here so they aren't lost — not a commitment to build them.
 
-## The two built-in packs
+## The built-in packs
 
 - **`core`** (`src/packs/core/`) — the 39 checks in this package's original core check
   catalog, organized one file per dimension-ish grouping (`context.ts`, `skills.ts`, `agents.ts`,
@@ -303,6 +303,14 @@ Capturing the still-open ideas here so they aren't lost — not a commitment to 
   its own `exit-gate` dimension — see the Decision RFC at
   `docs/plans/2026-08-11-agent-exit-gate-quality-dimensions-rfc.md`. Both `company` and
   `exit-gate` are additive to, never mixed into, `core`'s 6 dimensions.
+- **`shield`** (`src/packs/shield/`) — opt-in (`"packs": { "shield": true }`), not in the CLI
+  default. Five static checks (`SHD-01`-`SHD-05`) that detect adoption of SHIELD runtime policy
+  enforcement: a declared `SHIELD.md`, its compiled `shield.policy.json` in sync with it,
+  compilation validated in CI, MCP tool manifests attested, and the hash-chained audit log
+  wired in. Scored under its own `runtime-governance` dimension. harnesslens measures whether a
+  repo is *set up* for an agent; this pack reports whether the *runtime* layer that constrains
+  what the agent may do is in place too. Filesystem-only like every other pack: it never runs
+  the SHIELD compiler, so "in sync" means metadata match, not a recompile.
 
 ## Determinism/safety guarantees
 

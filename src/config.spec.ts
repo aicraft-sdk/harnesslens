@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONFIG_FILE_NAME, loadHarnessAuditConfigFile, resolveScanConfig, validateHarnessAuditConfig } from './config.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONFIG_FILE_NAME, LEGACY_CONFIG_FILE_NAME, loadHarnessAuditConfigFile, resolveScanConfig, validateHarnessAuditConfig } from './config.js';
 
 describe('validateHarnessAuditConfig', () => {
   it('accepts an empty object', () => {
@@ -137,6 +137,41 @@ describe('loadHarnessAuditConfigFile', () => {
   it('throws a clear error on invalid JSON', () => {
     fs.writeFileSync(path.join(dir, CONFIG_FILE_NAME), '{not json');
     expect(() => loadHarnessAuditConfigFile(dir)).toThrow(/invalid JSON/);
+  });
+
+  it('uses .harnesslens.json as the config file name', () => {
+    expect(CONFIG_FILE_NAME).toBe('.harnesslens.json');
+  });
+
+  it('still loads the legacy .harness-audit.json, with a deprecation warning', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      fs.writeFileSync(path.join(dir, LEGACY_CONFIG_FILE_NAME), JSON.stringify({ gate: 'effective' }));
+      expect(loadHarnessAuditConfigFile(dir)).toEqual({ gate: 'effective' });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/\.harness-audit\.json is deprecated.*\.harnesslens\.json/),
+        expect.objectContaining({ type: 'DeprecationWarning', code: 'HARNESSLENS_LEGACY_CONFIG' }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('does not warn when only the new config file is present', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      fs.writeFileSync(path.join(dir, CONFIG_FILE_NAME), JSON.stringify({}));
+      loadHarnessAuditConfigFile(dir);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('refuses to guess when both the new and the legacy config files exist', () => {
+    fs.writeFileSync(path.join(dir, CONFIG_FILE_NAME), JSON.stringify({ gate: 'effective' }));
+    fs.writeFileSync(path.join(dir, LEGACY_CONFIG_FILE_NAME), JSON.stringify({ gate: 'maturity' }));
+    expect(() => loadHarnessAuditConfigFile(dir)).toThrow(/both \.harnesslens\.json and \.harness-audit\.json exist/);
   });
 });
 

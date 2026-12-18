@@ -7,7 +7,7 @@
  *
  * Default check-pack composition here is the CLI's own opinionated default
  * (`core` + `ai-craft`) — `runAudit`'s own default (core-only) is unchanged
- * for programmatic callers. A `.harness-audit.json` in the target repo still
+ * for programmatic callers. A `.harnesslens.json` in the target repo still
  * overrides via Phase 2's config system (loaded first; if present, it wins
  * outright, matching `runAudit`'s existing config-resolution contract).
  */

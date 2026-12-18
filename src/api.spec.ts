@@ -102,7 +102,7 @@ describe('runAudit — external pack composition', () => {
   });
 });
 
-describe('runAudit — .harness-audit.json file resolution', () => {
+describe('runAudit — .harnesslens.json file resolution', () => {
   let dir: string;
 
   beforeEach(() => {
@@ -113,8 +113,8 @@ describe('runAudit — .harness-audit.json file resolution', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('loads .harness-audit.json from root when no explicit config is passed', async () => {
-    fs.writeFileSync(path.join(dir, '.harness-audit.json'), JSON.stringify({ checks: { 'HYG-05': { enabled: false } } }));
+  it('loads .harnesslens.json from root when no explicit config is passed', async () => {
+    fs.writeFileSync(path.join(dir, '.harnesslens.json'), JSON.stringify({ checks: { 'HYG-05': { enabled: false } } }));
 
     const report = await runAudit({ root: dir });
 
@@ -202,11 +202,11 @@ describe('runAudit — "levels" config override', () => {
     expect(overridden.level.index).not.toBe(baseline.level.index);
   });
 
-  it('rejects a malformed "levels" config loaded from .harness-audit.json (not exactly 4 entries)', async () => {
+  it('rejects a malformed "levels" config loaded from .harnesslens.json (not exactly 4 entries)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harnesslens-levels-'));
     try {
       fs.writeFileSync(
-        path.join(dir, '.harness-audit.json'),
+        path.join(dir, '.harnesslens.json'),
         JSON.stringify({ levels: [[{ dimension: 'context', minPercent: 40 }]] }),
       );
       await expect(runAudit({ root: dir })).rejects.toThrow(/"levels" must have exactly 4 entries/);

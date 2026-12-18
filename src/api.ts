@@ -3,7 +3,7 @@
  * directly. No CLI/`process.argv`/`console.log` concerns here; a future CLI
  * (Phase 4) wraps this.
  *
- * `runAudit` resolves config (explicit `config` param, or `.harness-audit.json`
+ * `runAudit` resolves config (explicit `config` param, or `.harnesslens.json`
  * loaded from `root`, or defaults = core pack only, matching Phase 1's exact
  * behavior when no config exists), composes the pack registry, scans `root`,
  * and produces a `Report`.
@@ -17,6 +17,7 @@ import {
   type HarnessAuditConfig,
 } from './config.js';
 import { corePack } from './packs/core/index.js';
+import { shieldPack } from './packs/shield/index.js';
 import { composeRegistry, type CheckOverride } from './registry.js';
 import { createScanContext } from './scan.js';
 import { buildReportFromContext } from './score.js';
@@ -27,7 +28,7 @@ export interface RunAuditOptions {
   config?: HarnessAuditConfig;
 }
 
-const BUILTIN_PACKS: Record<string, CheckPack> = { core: corePack };
+const BUILTIN_PACKS: Record<string, CheckPack> = { core: corePack, shield: shieldPack };
 
 async function resolvePackEntry(key: string, value: boolean | string | CheckPack): Promise<CheckPack | null> {
   if (value === false) return null;
@@ -36,7 +37,7 @@ async function resolvePackEntry(key: string, value: boolean | string | CheckPack
     const builtin = BUILTIN_PACKS[key];
     if (!builtin) {
       throw new Error(
-        `runAudit: pack "${key}" is enabled with "true" but is not a built-in pack (only "core" is built in) — pass a module path or a CheckPack object instead.`,
+        `runAudit: pack "${key}" is enabled with "true" but is not a built-in pack (built in: ${Object.keys(BUILTIN_PACKS).join(', ')}) — pass a module path or a CheckPack object instead.`,
       );
     }
     return builtin;
@@ -66,7 +67,7 @@ async function resolvePacks(config: HarnessAuditConfig): Promise<CheckPack[]> {
   return packs;
 }
 
-/** Build a full `Report` for `root`, resolving config from the explicit param, `.harness-audit.json`, or defaults. */
+/** Build a full `Report` for `root`, resolving config from the explicit param, `.harnesslens.json`, or defaults. */
 export async function runAudit(options: RunAuditOptions): Promise<Report> {
   const { root } = options;
   const config = options.config

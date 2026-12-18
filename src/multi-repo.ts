@@ -86,7 +86,7 @@ function computeRollup(results: RepoAuditResult[]): MultiRepoRollup {
  * Audit each repo entry (in parallel — pure local fs scanning, no rate limits
  * to worry about) and aggregate a rollup. Uses `Promise.allSettled` (not
  * `Promise.all`) so that one bad entry (bad path, malformed
- * `.harness-audit.json`, a failed pack import, etc.) reports as a per-entry
+ * `.harnesslens.json`, a failed pack import, etc.) reports as a per-entry
  * failure instead of aborting the whole fleet scan — mirroring `score.ts`'s
  * `runChecks`, which already isolates failures at the individual-check level.
  */
