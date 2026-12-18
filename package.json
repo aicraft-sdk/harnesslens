@@ -1,6 +1,6 @@
 {
   "name": "@ai-craft/harnesslens",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Extensible AI-harness maturity scorer for auditing company repos",
   "keywords": [
     "ai",

@@ -1,45 +1,65 @@
 # harnesslens
 
-Extensible AI-harness maturity scorer for auditing company repos — how well does each repo
-equip an AI coding agent with context, guardrails, and feedback loops?
+**Is this repo ready for an AI coding agent, and can you prove it?**
 
-Built for company-wide use: config-driven check-pack composition (enable/disable/reweight
-checks, add custom dimensions), a company-conventions check pack (`ai-craft`), a CLI, a
-GitHub Action, and a multi-repo runner for fleet-wide comparisons.
+harnesslens scans a repository and scores how well it equips an AI coding agent (Claude Code,
+Cursor, Codex and others) with context, guardrails and feedback loops. You get a maturity level
+from L0 to L4, the exact gaps that block the next level, and a report you can gate CI on.
+
+The scan is deterministic and filesystem-only: no LLM calls, no network, same input, same
+score. Only the opt-in `submit` and `verify-package` commands talk to a server.
+
+## What it adds
+
+harnesslens started as a port of [harness-score](https://github.com/paladini/harness-score) by
+Fernando Paladini (see [Credits](#credits)). On top of that scorer it adds:
+
+- **Your own rules.** Check packs and a `.harnesslens.json` config let you enable, disable or
+  reweight checks, add dimensions, and redefine the maturity ladder. Company conventions become
+  code, not a wiki page.
+- **Governance mapping.** Every dimension maps to the NIST AI RMF functions and the OWASP Agentic
+  AI Top 10, in every JSON report.
+- **Verifiable evidence.** `harnesslens submit` signs a scan with Ed25519, and anyone can re-check
+  it with `harnesslens verify-package` without trusting the server that stored it.
+- **Many repos at once.** `harnesslens multi` audits a fleet from a manifest and rolls the
+  results up.
+- **A bridge to runtime enforcement.** The opt-in [`shield` pack](#runtime-governance-the-shield-pack)
+  reports whether the runtime layer that limits what the agent may *do* is in place, not only
+  whether the repo is set up for it.
 
 ## Quickstart
 
-> Not yet published to the public npm registry. Until the first public release, build it from
-> source: `npm ci && npm run build`, then run `node dist/cli.js`.
-
 ```bash
-# Install (as a devDependency, or run ad hoc via npx)
-npm install -D @ai-craft/harnesslens
-
 # Audit the current directory
 npx @ai-craft/harnesslens
 
 # Audit a specific repo
 npx @ai-craft/harnesslens /path/to/repo
+
+# Gate CI on at least L2 (Guided)
+npx @ai-craft/harnesslens --min-level 2
+
+# Or install it as a devDependency
+npm install -D @ai-craft/harnesslens
 ```
 
 ## Positioning
 
-`harnesslens` scores how well a **repository** equips an AI coding agent with context,
-guardrails, and feedback loops — it is not a certification, and it does not assert compliance
-with any standard. Its dimensions are mapped to NIST AI RMF's four functions (Govern/Map/
-Measure/Manage) and OWASP's Agentic AI Top 10 risk categories in every report/badge output (see
-`--json`'s `frameworkMapping` field) — "maps to"/"aligned to" language only, never an
-accreditation or formal-compliance claim; no accredited pass/fail mechanism exists against
+harnesslens scores how well a **repository** equips an AI coding agent. It is not a
+certification and does not assert compliance with any standard: the NIST AI RMF and OWASP
+mappings use "maps to" language only, and no accredited pass/fail mechanism exists against
 either framework today.
 
-This is a different axis than two adjacent tools worth naming explicitly:
-- **Factory.ai "Agent Readiness"** scores an org's *agent autonomy readiness* across 9 pillars —
-  a different question (how much can you trust an agent to act) than harnesslens's (how well is
-  this specific repo harnessed for one).
-- **agent-ready.org / Cloudflare's Agent-Ready Scanner** scores a **website's** AI-discoverability
-  (llms.txt, schema.org, MCP server cards) — a content-discoverability signal, not a repo
-  AI-harness/guardrail-maturity signal.
+Adjacent tools answer different questions:
+- **harness-score**, the upstream project, scores the same axis for a single repo with a fixed
+  check catalog. harnesslens keeps its checks and adds the extension, governance and evidence
+  layers above.
+- **Factory.ai "Agent Readiness"** scores an org's *agent autonomy readiness*: how much you can
+  trust an agent to act, not how well a specific repo is harnessed for one.
+- **agent-ready.org / Cloudflare's Agent-Ready Scanner** score a **website's** AI-discoverability
+  (llms.txt, schema.org, MCP server cards), not a repo.
+- **Runtime policy tools such as SHIELD** decide what an agent may do at the moment it calls a
+  tool. harnesslens is static and design-time; the `shield` pack is where the two meet.
 
 ## Leaderboard (experimental)
 
@@ -125,8 +145,8 @@ an unknown/malformed submission id also reports a clear, non-throwing `signature
 This is what makes the evidence package independently checkable by anyone, not just something
 harnesslens itself asserts.
 
-When run with no explicit config, the CLI's own default composes the `core` pack (39 ported
-upstream checks) **and** the `ai-craft` company pack. Programmatic callers of `runAudit()`
+When run with no explicit config, the CLI's own default composes the `core` pack (39 checks, 36 of
+them ported from upstream) **and** the `ai-craft` company pack. Programmatic callers of `runAudit()`
 default to `core` only — see [Programmatic API](#programmatic-api) below. A
 `.harnesslens.json` file in the target repo overrides both defaults outright.
 
@@ -309,7 +329,7 @@ the 6 core dimension scores.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: aicraft-sdk/harnesslens@v1 # replace with the actual published action ref
+- uses: aicraft-sdk/harnesslens@v0.1.0
   with:
     root: '.'
     min-level: '2'
@@ -335,10 +355,19 @@ Or via the CLI: `harnesslens multi --config ./repos.json`. Each repo is audited 
 parallel and isolated — one bad path or malformed config fails only that entry (see its
 `error` field), not the whole run.
 
-## License / attribution
+## Credits
 
-This package is MIT-licensed — see `LICENSE`. See `NOTICE` and `THIRD_PARTY_LICENSES/` for
-third-party attribution.
+harnesslens is built on [harness-score](https://github.com/paladini/harness-score) by Fernando
+Paladini (MIT). The scanner, scorer, report renderers, harness detection and the 36 original
+checks in the `core` pack are ported from it, with their pass/fail semantics unchanged. Thank you, Fernando.
+If you only need a single-repo score with the original catalog, use harness-score directly.
+
+See [`NOTICE`](./NOTICE) for exactly what was ported and what differs, and
+[`THIRD_PARTY_LICENSES/`](./THIRD_PARTY_LICENSES) for the upstream license text.
+
+## License
+
+MIT. See [`LICENSE`](./LICENSE).
 
 ## More
 

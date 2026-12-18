@@ -76,3 +76,7 @@ authoring an external pack, add it to the relevant file under `src/packs/core/` 
 npm ci && npm test        # pretest runs the build
 npm publish ./dist        # publishConfig.access is "public"
 ```
+
+Before publishing, move the `Unreleased` notes in `CHANGELOG.md` under the new version, bump
+`version` in `package.json` (`npm version X.Y.Z --no-git-tag-version`), and tag the merge
+commit `vX.Y.Z` once the release PR is merged.
