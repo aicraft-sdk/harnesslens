@@ -58,7 +58,7 @@ authoring an external pack, add it to the relevant file under `src/packs/core/` 
 
 ## PR expectations
 
-- `npm test` and `npm run build` pass (exit 0), with no drop in the existing test count.
+- CI (`.github/workflows/ci.yml`) is green. Locally: `npm test` and `npm run build` pass (exit 0), with no drop in the existing test count.
 - `npm run typecheck-spec` passes.
 - Determinism is preserved: the same repo input must always produce the same `Report` output
   — no `Date.now()`, random ids, or unstable key/array ordering in scoring or aggregation
@@ -66,3 +66,13 @@ authoring an external pack, add it to the relevant file under `src/packs/core/` 
 - No network calls, no LLM calls, no filesystem writes outside of an explicit, opt-in output
   path the caller requested (e.g. the CLI's `--badge <path>`) — see
   [`ARCHITECTURE.md`](./ARCHITECTURE.md#determinismsafety-guarantees).
+
+## Releasing
+
+`npm run build` writes a self-contained package to `dist/` (including its own `package.json`,
+`LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES/`). Publish from there, never from the repo root:
+
+```bash
+npm ci && npm test        # pretest runs the build
+npm publish ./dist        # publishConfig.access is "public"
+```
