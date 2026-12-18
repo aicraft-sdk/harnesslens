@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to `@ai-craft/harnesslens`. Versions follow [SemVer](https://semver.org/);
+while the major version is 0, minor releases may change scoring or config.
+
+## 0.1.0
+
+First public release.
+
+### Added
+- **`shield` pack** (opt-in, `"packs": { "shield": true }`): five static checks (`SHD-01` to
+  `SHD-05`) in a new `runtime-governance` dimension that detect SHIELD runtime policy
+  enforcement: declared `SHIELD.md`, compiled policy in sync, compiler run in CI, MCP tool
+  manifests attested, audit log wired in. Mapped to NIST AI RMF Govern/Manage and OWASP ASI02,
+  ASI04, ASI09.
+- **Signed, independently verifiable evidence**: `harnesslens keygen`, `harnesslens submit --sign`
+  and `harnesslens verify-package` (Ed25519).
+- **Claude Code plugin detection**: skills, agents and hooks shipped inside a `plugin.json`
+  plugin now count toward `SKL-01`, `AGT-01` and `HKS-01`.
+- **Multi-repo audits and rollup**: `harnesslens multi --config <manifest>`.
+- **Governance mapping** of every dimension to NIST AI RMF and OWASP Agentic AI Top 10 in JSON
+  reports (`frameworkMapping`).
+- Config-driven check packs, per-check overrides, custom dimensions and a configurable maturity
+  ladder; the `ai-craft` company pack.
+- CI on GitHub Actions (Node 22 and 24) for the library and its sibling packages.
+
+### Changed
+- The config file is now `.harnesslens.json`. `.harness-audit.json` is still read, with a
+  `DeprecationWarning` (`HARNESSLENS_LEGACY_CONFIG`); having both files is an error.
+- Published publicly on npm (`publishConfig.access: public`).
+
+### Fixed
+- `HYG-09`'s deep-nesting test no longer overflows the stack while building its own fixture.
+
+## 0.0.2 and earlier
+
+Internal, private releases. Do not use `0.0.1`: it silently produces no output.
