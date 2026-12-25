@@ -5,7 +5,8 @@
 
 import { countRuleScopes, ruleHasValidFrontmatter } from '../../harness/frontmatter.js';
 import { collectRules, contextRootFile, summarizeArtifacts } from '../../harness/index.js';
-import type { Check, ScanContext } from '../../types.js';
+import { type ReferenceScan, instructionFiles, scanCommands, scanPaths } from '../../instructions.js';
+import type { Check, CheckOutcome, ScanContext } from '../../types.js';
 import { countHeadings, nonEmptyLines, totalLines } from '../../util.js';
 
 /**
@@ -23,6 +24,28 @@ function agentInstructionFiles(ctx: ScanContext): string[] {
   if (root) files.push(root);
   for (const rule of collectRules(ctx)) files.push(rule.path);
   return files;
+}
+
+/** Shared outcome of CTX-10 and CTX-11: passes unless something named is proven to be missing. */
+function referenceOutcome(ctx: ScanContext, noun: string, scan: (ctx: ScanContext) => ReferenceScan): CheckOutcome {
+  if (instructionFiles(ctx).length === 0) {
+    return { passed: false, evidence: 'No agent context file or scoped rules to evaluate.' };
+  }
+  if (ctx.truncated) {
+    return { passed: true, evidence: `Not verified: the scan was truncated, so a missing ${noun} can't be proven.` };
+  }
+  const { checked, stale } = scan(ctx);
+  if (stale.length === 0) {
+    return {
+      passed: true,
+      evidence: checked === 0 ? `No ${noun} that can be verified from files.` : `All ${checked} verifiable ${noun}(s) exist.`,
+    };
+  }
+  const shown = stale.slice(0, 5).map((s) => `${s.reference} (${s.file}:${s.line})`);
+  return {
+    passed: false,
+    evidence: `${stale.length} of ${checked} verifiable ${noun}(s) don't exist: ${shown.join(', ')}${stale.length > 5 ? ', …' : ''}`,
+  };
 }
 
 export const contextChecks: Check[] = [
@@ -210,5 +233,23 @@ export const contextChecks: Check[] = [
         evidence: `Scanned ${files.length} agent instruction file(s); no explicit secure-coding guidance found.`,
       };
     },
+  },
+  {
+    id: 'CTX-10',
+    dimension: 'context',
+    title: 'Commands named in agent instructions exist',
+    points: 3,
+    remediation:
+      'Fix or remove the commands your agent instructions name but no package.json script or Makefile target defines — agents trust what they read and lose time on each dead command.',
+    run: (ctx) => referenceOutcome(ctx, 'command', scanCommands),
+  },
+  {
+    id: 'CTX-11',
+    dimension: 'context',
+    title: 'Paths named in agent instructions exist',
+    points: 2,
+    remediation:
+      'Update or remove the file paths, links and @imports your agent instructions name but the repository no longer has.',
+    run: (ctx) => referenceOutcome(ctx, 'path', scanPaths),
   },
 ];

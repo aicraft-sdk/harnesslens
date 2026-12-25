@@ -3,6 +3,17 @@
 All notable changes to `@ai-craft/harnesslens`. Versions follow [SemVer](https://semver.org/);
 while the major version is 0, minor releases may change scoring or config.
 
+## Unreleased
+
+### Added
+- **Instructions are checked for truth, not only for shape.** `CTX-10` fails when `AGENTS.md`,
+  `CLAUDE.md`, `GEMINI.md` or a scoped rule names a package script or `make` target that doesn't
+  exist; `CTX-11` does the same for paths, relative links and `@imports`. Both name the file and line.
+
+### Changed
+- The `context` dimension is worth 5 more points (3 for `CTX-10`, 2 for `CTX-11`), so scores move
+  slightly. A repo with stale instructions, or none, scores lower than before.
+
 ## 0.1.1
 
 ### Fixed

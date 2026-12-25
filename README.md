@@ -145,10 +145,27 @@ an unknown/malformed submission id also reports a clear, non-throwing `signature
 This is what makes the evidence package independently checkable by anyone, not just something
 harnesslens itself asserts.
 
-When run with no explicit config, the CLI's own default composes the `core` pack (39 checks, 36 of
+When run with no explicit config, the CLI's own default composes the `core` pack (41 checks, 36 of
 them ported from upstream) **and** the `ai-craft` company pack. Programmatic callers of `runAudit()`
 default to `core` only — see [Programmatic API](#programmatic-api) below. A
 `.harnesslens.json` file in the target repo overrides both defaults outright.
+
+### Are the instructions true?
+
+`CTX-10` and `CTX-11` test what your `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and scoped rules *say*,
+not only that they exist. They fail when an instruction names something the repo doesn't have, and
+the evidence gives the file and line:
+
+- **`CTX-10`, commands:** package scripts (`npm run x`, `npm test`, `pnpm x:y`, `yarn x:y`...) and
+  `make` targets.
+- **`CTX-11`, paths:** file and folder paths in backticks, relative links, and `@imports` in
+  `CLAUDE.md`.
+
+They only report what files alone can prove. Left out: `pnpm x` or `yarn x` when no script has that
+name (it may be a binary), makefiles with `include` or pattern rules, globs, placeholders,
+generated or gitignored paths, and lines that say something was removed or is yet to be created.
+Wording is matched in English, so a line in another language about a removed file can be a false
+alarm. To switch one off: `"checks": { "CTX-11": { "enabled": false } }`.
 
 ## Config file
 

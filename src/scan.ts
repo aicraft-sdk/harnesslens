@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import type { ScanContext } from './types.js';
 
 /** Directories that never contain harness signal and can be huge. */
-const SKIP_DIRS = new Set([
+export const SKIP_DIRS = new Set([
   '.git',
   'node_modules',
   'dist',
@@ -162,6 +162,10 @@ function buildContext(
     truncated,
     has(relPath: string): boolean {
       return fileSet.has(relPath);
+    },
+    exists(relPath: string): boolean {
+      const abs = path.resolve(root, relPath);
+      return (abs === root || abs.startsWith(root + path.sep)) && fs.existsSync(abs);
     },
     read(relPath: string): string | null {
       if (contentCache.has(relPath)) return contentCache.get(relPath)!;
