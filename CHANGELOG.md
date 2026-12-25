@@ -3,6 +3,16 @@
 All notable changes to `@ai-craft/harnesslens`. Versions follow [SemVer](https://semver.org/);
 while the major version is 0, minor releases may change scoring or config.
 
+## 0.1.1
+
+### Fixed
+- Reports now show the real package version. The terminal header and `tool.version` in JSON
+  reports said `1.3.1`, a number inherited from upstream.
+- The CLI no longer crashes with an `EPIPE` stack trace when the reader of its output closes
+  early (e.g. `harnesslens . | head`). The exit code still reflects `--min-level`.
+- README: the GitHub Action example now points at `aicraft-sdk/harnesslens/action`, where
+  `action.yml` lives.
+
 ## 0.1.0
 
 First public release.

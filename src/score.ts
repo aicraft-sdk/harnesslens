@@ -43,7 +43,8 @@ export { LEVEL_NAMES, LEVEL_REQUIREMENTS, DEFAULT_LEVEL_REQUIREMENTS } from './l
 export type { LevelRequirementSpec } from './types.js';
 
 export const DOCS_BASE_URL = 'https://github.com/aicraft-sdk/harnesslens';
-export const TOOL_VERSION = '1.3.1';
+/** Reported in every report. Must equal package.json's version (enforced by `version.spec.ts`). */
+export const TOOL_VERSION = '0.1.1';
 
 /** Default composition: the `core` pack only, no overrides — Phase 1's exact behavior. */
 export const DEFAULT_REGISTRY: ComposedRegistry = composeRegistry({ packs: [corePack] });

@@ -329,7 +329,7 @@ the 6 core dimension scores.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: aicraft-sdk/harnesslens@v0.1.0
+- uses: aicraft-sdk/harnesslens/action@v0.1.1
   with:
     root: '.'
     min-level: '2'
