@@ -96,14 +96,14 @@ describe('runMultiRepoAudit — golden values for backend org-rollup parity test
       { id: 'repo-four', path: LEVEL_4_FIXTURE },
     ]);
 
-    expect(result.results[0]!.report!.score.percent).toBe(15);
+    expect(result.results[0]!.report!.score.percent).toBe(14);
     expect(result.results[0]!.report!.level).toMatchObject({ index: 0, name: 'Unharnessed' });
     expect(result.results[1]!.report!.score.percent).toBe(95);
     expect(result.results[1]!.report!.level).toMatchObject({ index: 4, name: 'Self-correcting' });
 
     expect(result.rollup).toMatchObject({
       repoCount: 2,
-      averageScorePercent: 55,
+      averageScorePercent: 54.5,
       averageLevelIndex: 2,
       levelCounts: { Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 },
     });

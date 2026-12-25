@@ -39,6 +39,12 @@ export interface ScanContext {
   truncated: boolean;
   /** True when the relative path exists as a file. */
   has(relPath: string): boolean;
+  /**
+   * True when the relative path is on disk inside the repository, as a file or
+   * a folder. Unlike `has`, it also sees what the walk leaves out (repeated
+   * symlinked folders, very deep files). Optional, so hand-built contexts stay valid.
+   */
+  exists?(relPath: string): boolean;
   /** File content as UTF-8, or null when missing/unreadable. Cached. */
   read(relPath: string): string | null;
   /** All files whose relative path matches the regex. */
@@ -65,7 +71,7 @@ export interface Check {
 /**
  * A composable bundle of checks (and optionally custom dimensions) that the
  * registry (`registry.ts`) flattens into the check/dimension list `score.ts`
- * scores. `core` (the 39 ported upstream checks) is the built-in pack;
+ * scores. `core` (41 checks, 36 of them ported from upstream) is the built-in pack;
  * external packs are added via config (`config.ts`) without forking this
  * package. `levelRules` is reserved for a future maturity-ladder override
  * mechanism and is intentionally untyped/unused in Phase 2.

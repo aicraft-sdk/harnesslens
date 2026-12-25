@@ -136,14 +136,14 @@ describe('OrgRollupService.getRollup', () => {
 
   it("golden-file parity with src/multi-repo.spec.ts's level-0/level-4 fixture-pair test (see that file)", async () => {
     const account = await createAccount('acme');
-    await seedSubmission(account.id, 'acme/repo-zero', { score: '15', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
+    await seedSubmission(account.id, 'acme/repo-zero', { score: '14', level: { index: 0, name: 'Unharnessed' }, visibility: 'public' });
     await seedSubmission(account.id, 'acme/repo-four', { score: '95', level: { index: 4, name: 'Self-correcting' }, visibility: 'public' });
 
     const rollup = await orgRollupService.getRollup('acme', null);
 
     // IDENTICAL to src/multi-repo.spec.ts Task 0.1's golden numbers for the 4 shared fields.
     expect(rollup.repoCount).toBe(2);
-    expect(rollup.averageScorePercent).toBe(55);
+    expect(rollup.averageScorePercent).toBe(54.5);
     expect(rollup.averageLevelIndex).toBe(2);
     expect(rollup.levelCounts).toMatchObject({ Unharnessed: 1, Documented: 0, Guided: 0, Sensing: 0, 'Self-correcting': 1 });
   });
