@@ -14,6 +14,16 @@ while the major version is 0, minor releases may change scoring or config.
 - The `context` dimension is worth 5 more points (3 for `CTX-10`, 2 for `CTX-11`), so scores move
   slightly. A repo with stale instructions, or none, scores lower than before.
 
+## 0.1.1
+
+### Fixed
+- Reports now show the real package version. The terminal header and `tool.version` in JSON
+  reports said `1.3.1`, a number inherited from upstream.
+- The CLI no longer crashes with an `EPIPE` stack trace when the reader of its output closes
+  early (e.g. `harnesslens . | head`). The exit code still reflects `--min-level`.
+- README: the GitHub Action example now points at `aicraft-sdk/harnesslens/action`, where
+  `action.yml` lives.
+
 ## 0.1.0
 
 First public release.

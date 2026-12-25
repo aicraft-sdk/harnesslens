@@ -514,7 +514,18 @@ function isMainModule(): boolean {
   }
 }
 
+/**
+ * When the reader closes the pipe early (`harnesslens . | head`), Node emits EPIPE as an 'error'
+ * event on the stream, which crashes the process if unhandled. Losing the rest of the output is
+ * what the reader asked for, so ignore it and let the command finish with its real exit code.
+ */
+function ignoreBrokenPipe(error: NodeJS.ErrnoException): void {
+  if (error.code !== 'EPIPE') throw error;
+}
+
 if (isMainModule()) {
+  process.stdout.on('error', ignoreBrokenPipe);
+  process.stderr.on('error', ignoreBrokenPipe);
   void (async (): Promise<void> => {
     const result = await main(process.argv.slice(2));
     // Set process.exitCode instead of calling process.exit() directly: process.exit() can
